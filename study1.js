@@ -34,7 +34,7 @@
 //                         (starts at the first block; add &full=1 to include the introduction)
 //   ?seed=123             fixes the randomisation
 //   ?PROLIFIC_PID=... or ?pid=...   the participant's ID (otherwise a random one is made)
-import { FEATURES, LEVELS, DESCRIPTIONS, FEATURE_NAMES, ROOM_SETTINGS, roomPicture } from "./room.js?v=6";
+import { FEATURES, LEVELS, DESCRIPTIONS, FEATURE_NAMES, ROOM_SETTINGS, roomPicture } from "./room.js?v=7";
 
 // ---------------------------------------------------------------- settings
 const CONFIG = {
@@ -59,7 +59,7 @@ const CONFIG = {
   featureReminder: true,           // show all the options again before the feature tasks (29 Oct)
   blockOrder: "single,preference,feature",   // fixed order (17 Nov); "random" shuffles the blocks per participant
   optionCheck: true,               // after the options screens, name one option per feature
-  demographics: true,              // a short survey at the end: age, gender, ethnicity (25 Nov)
+  demographics: false,             // a short survey at the end: age, gender, ethnicity (25 Nov; off for now, 2 Dec)
   rangeWording: "range",           // "range": lowest and highest you could end up giving; "90": 90% sure
   roomWindow: true,                // a window in the complete rooms (off 2-17 Nov; back on 17 Nov)
   roomExposure: 0.9,               // brightness of the rooms (29 Oct: too bright at 1)
@@ -236,7 +236,7 @@ function rangeSlider({ question = "", hint = "" } = {}, onChange) {
   const refText = el("div", { class: "ref-text", hidden: "" });
   const node = el("div", { class: "range untouched" },
     question ? el("div", { class: "question", text: question }) : "", hint ? el("div", { class: "subtitle", text: hint }) : "",
-    track, scale, readout, prevText, refText);
+    track, scale, el("div", { class: "below" }, readout, prevText, refText));
   let touched = false, anchor = 0, dragging = false;
   const draw = () => {
     let a = Number(lo.value), b = Number(hi.value);
@@ -346,6 +346,15 @@ const KITCHEN = [["Cabinets", "red cabinets"], ["Island", "a white marble island
 const exampleTable = (rows) => el("table", { class: "description" }, ...rows.map(([k, v]) => el("tr", {}, el("th", { text: k }), el("td", { text: v }))));
 // Tutorial pages (20 Nov), laid out like the Block Words tutorial: "Tutorial" on the left, the example in the
 // middle with the Next button under it, and the explanation on the right in short paragraphs.
+// What the slider means, in short points (2 Dec: Duy's wording). Used on the slider tutorial and when a quiz
+// answer is wrong.
+function sliderPoints() {
+  return el("ul", { class: "how" },
+    el("li", { text: "Please rate how much you like it using this range slider." }),
+    el("li", { text: "−50 means you absolutely hate it, +50 means you absolutely love it, and 0 means you have no inclination either way." }),
+    el("li", { text: "Mark a range: the lower end is the lowest rating you could give, the upper end the highest." }),
+    el("li", { text: "If you are completely certain of one rating, mark a single point." }));
+}
 function tutCard(step, head = "Tutorial:") {
   // "Tutorial" on the left, the example on the right (20 Nov: no boxes, no separate instructions column; the
   // tutorial's own advice is written into the example in colour).
@@ -367,10 +376,7 @@ async function practice() {
   t.center.append(lead("Read the given description of a kitchen, and try to picture what it might look like."), exampleTable(KITCHEN));
   // 25 Nov (Duy): say plainly what the scale and the two ends of the range mean, in short points; 26 Nov: under
   // the question, in place of the subtitle.
-  const how = (el("ul", { class: "how" },
-    el("li", { text: "−50 is strongly dislike, 0 is neutral, +50 is strongly like." }),
-    el("li", { text: "Mark the lowest and highest rating you think you could end up giving." }),
-    el("li", { text: "Narrower if you’re sure (a single point if completely sure), wider if you aren’t." })));
+  const how = sliderPoints();
   const s1 = rangeSlider({ question: "How much do you think you would like this kitchen?" });
   s1.node.querySelector(".question").after(how);
   t.center.append(s1.node);
@@ -404,8 +410,8 @@ function questionsCard(card, items) {
 
 async function check() {
   const qs = [
-    { q: "You are completely sure you would rate a room +20. What do you do?", a: ["Put both handles on +20", "Put one handle on −50 and one on +50", "Put one handle on +20 and leave the other"], right: 0 },
-    { q: "You have no idea whether you would like a room. What do you do?", a: ["Put both handles on 0", "Give a wide range, for example −40 to +40", "Give a narrow range around 0"], right: 1 },
+    { q: "You are completely sure you would rate a room +20. What do you do?", a: ["Mark a single point at +20", "Mark a range from −50 to +50", "Mark a range from 0 to +20"], right: 0 },
+    { q: "You have no idea whether you would like a room. What do you do?", a: ["Mark a single point at 0", "Mark a wide range, for example −40 to +40", "Mark a narrow range around 0"], right: 1 },
   ];
   for (let attempt = 1; ; attempt++) {
     const t = tutCard("Using the slider");
@@ -417,7 +423,8 @@ async function check() {
     data.check.push({ attempt, answers: qs.map((_, i) => pick(i)), ok });
     if (ok) return;
     const again = tutCard("Using the slider");
-    again.center.append(el("p", { class: "lead tip", text: "Not quite. The lowest and highest ratings show how sure you are: the same point if you are certain, a wide range if you are unsure. You will be asked to answer the tutorial questions once again." }));
+    again.center.append(el("p", { class: "lead tip", text: "Not quite. As a reminder, here is how the slider works:" }), sliderPoints(),
+      el("p", { class: "lead", text: "You will be asked to answer the tutorial questions once again." }));
     await nextButton(again.col, { label: "Continue" });
   }
 }
@@ -681,9 +688,9 @@ async function featureRooms(q, where) {
 
 // Introductions to the three blocks (17 Nov wording). n: number of iterations in the block.
 const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"];
-const total = (n) => `In total, there ${n === 1 ? "is one iteration" : `are ${NUM[n] ?? n} iterations`} in this task.`;
+const total = (n) => `In total, there ${n === 1 ? "is one round" : `are ${NUM[n] ?? n} rounds`} in this task.`;
 const STEPS_N = ["", "one step", "two steps", "three steps"];
-const STEPS = "In each iteration of this task, there are STEPS to follow:";
+const STEPS = "In each round of this task, there are STEPS to follow:";
 const BLOCK_INTRO = {
   single: { title: "Observing individual rooms",
     text: (n) => [STEPS, ["You will be asked to read a description of a room and rate it. Following this, you will be shown the actual room, and asked to rate it again.",
@@ -734,11 +741,11 @@ async function runBlocks() {
     await taskIntro(`Task ${bi + 1}:`, BLOCK_INTRO[b.kind].title, BLOCK_INTRO[b.kind].text(b.tasks.length));
     if (b.kind === "feature" && CONFIG.featureReminder) await reminder(part);
     for (const [i, q] of b.tasks.entries()) {
-      const where = `${part} (iteration ${i + 1} of ${b.tasks.length})`;
+      const where = `${part} (round ${i + 1} of ${b.tasks.length})`;
       // Between iterations (17 Nov): say plainly that one iteration is over and a new room is coming.
-      if (i > 0) await popup(`Iteration ${i} of ${b.tasks.length} complete`,
-        [`Next is iteration ${i + 1} of ${b.tasks.length}. It starts with a new room, and the steps are the same as before.`],
-        `Start iteration ${i + 1}`);
+      if (i > 0) await popup(`Round ${i} of ${b.tasks.length} complete`,
+        [`Next is round ${i + 1} of ${b.tasks.length}. It starts with a new room, and the steps are the same as before.`],
+        `Start round ${i + 1}`);
       setProgress(0.15 + 0.83 * (done / total));
       if (q.kind === "single") await singleRoom(q, where);
       else if (q.kind === "preference") await preferenceTask(q, where);

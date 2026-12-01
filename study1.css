@@ -238,3 +238,12 @@ label.inline{display:inline}
 @media(max-width:600px){.pic-answers{grid-template-columns:1fr}}
 .task-intro .tut-title .tut-section{white-space:normal}
 .tut{grid-template-columns:240px minmax(0,780px)}
+/* 2 Dec: scales side by side line up. The text under each scale sits in a block of the same height, and the
+   initial room's fixed scale sits at the bottom of its column like the others. */
+.two-col .range .below,.row-grid .range .below{min-height:4.4em}
+.two-col > .kept > .range.static,.row-grid > .cell > .range.static{margin-top:auto}
+.range.static .below{display:flex;flex-direction:column;justify-content:flex-start}
+/* 2 Dec: option pictures in the feature task at full column width. */
+.row-grid.three .room-view{max-width:none}
+.range .below{display:flow-root}
+.range.static{margin-bottom:14px}

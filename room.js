@@ -89,7 +89,8 @@ export class Room {
     this.sides = [this.box(0.14, 5.8, 9, this.wall, -6.5, 2.9, -0.4), this.box(0.14, 5.8, 9, this.wall, 6.5, 2.9, -0.4)];
     this.ceiling = this.box(13, 0.14, 9, this.ceilMat, 0, 5.8, -0.4);
     this.fixed.add(this.floor, this.back, ...this.sides, this.ceiling);
-    this.props.add(this.box(6.8, 0.03, 4.4, new THREE.MeshStandardMaterial({ color: 0xc6b79f }), 0, 0.09, -0.1));
+    // 2 Dec: a larger rug, so every sofa and chair stands wholly on it (it used to stop under the sofas' backs).
+    this.props.add(this.box(8.0, 0.03, 5.2, new THREE.MeshStandardMaterial({ color: 0xc6b79f }), 0, 0.09, -0.7));
     this.table.add(this.box(2.3, 0.18, 1.15, this.wood, 0, 0.62, 0.45));
     for (const x of [-0.92, 0.92]) for (const z of [0.05, 0.85]) this.table.add(this.box(0.12, 0.55, 0.12, this.wood, x, 0.32, z));
     // The window (26 Nov, Duy): a night sky with a few stars, so it never looks like a source of daylight the room
@@ -130,7 +131,7 @@ export class Room {
     // L-shaped sofa centred on the rug (26 Nov: it ran past the rug's right edge).
     if (t === "connected-l") this.furn.add(this.box(5.85, 0.5, 1.18, this.fabric, 0, 0.58, -2.55), this.box(1.2, 0.5, 3.15, this.fabric, -2.33, 0.58, -1.55), this.box(5.85, 0.82, 0.22, this.fabric, 0, 1.15, -3.03), this.box(0.22, 0.82, 2.95, this.fabric, -2.87, 1.15, -1.57));
     if (t === "sofa-chairs") { this.sofa(0, -2.55, 3.55); this.chair(-3, -0.35, Math.PI / 3); this.chair(3, -0.35, -Math.PI / 3); }
-    if (t === "sofa-beanbag") { this.sofa(-0.65, -2.55, 3.25); this.beanbag(2.75, -0.35); }
+    if (t === "sofa-beanbag") { this.sofa(0, -2.55, 3.25); this.beanbag(2.75, -0.35); }   // sofa centred on the table (2 Dec)
     if (t === "four-armchairs") { this.chair(-2.1, -1.85, Math.PI / 4); this.chair(2.1, -1.85, -Math.PI / 4); this.chair(-2.1, 1.05, Math.PI * 0.72); this.chair(2.1, 1.05, -Math.PI * 0.72); this.furn.add(this.cyl(0.68, 0.1, this.wood, 0, 0.58, -0.25), this.cyl(0.1, 0.54, this.wood, 0, 0.3, -0.25)); }
   }
 
