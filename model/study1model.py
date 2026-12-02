@@ -1,8 +1,6 @@
 """Study 1: models of how people learn their own taste in rooms (version 7, 2 Dec 2026).
 
-Rewritten for the task page as it is on 2 Dec 2026 (4-4-4 rounds, no "pick the best", Task 3 showing the
-option pictures with the initial room on screen). The maths follows model v6 (project doc
-`study-1-model-v6`, notes `notes-prior-sigma`, `notes-m2-order`); differences from v6 are listed in README.md.
+For the current task page: 4-4-4 rounds, no "pick the best", Task 3 shows option pictures with the first room.
 
 Everything a person does is a sequence of *events* (one per screen where something is seen):
 
@@ -255,7 +253,7 @@ def prior_cov(L: Layout, p: Params, size: float) -> np.ndarray:
 
 
 def person_prior(person: Person):
-    """The person's mean and average-precision variance from their text ranges (Zhi-Xuan's baseline, 22 Oct)."""
+    """Starting point for the person's prior: mean of text middles, average-precision variance of text widths."""
     tr = person.text_ranges()
     mids = np.array([mid(x) for x in tr])
     sds = np.array([width(x) / (2 * Z) for x in tr])
@@ -324,20 +322,8 @@ def _order_update(m, S, items, noise, kappa, perm):
 
 
 def person_loglik(spec: ModelSpec, p: Params, person: Person, detail: bool = False):
-    """log p(this person's answers | model, settings). With detail=True also returns per-event parts.
-
-    The person's prior: a mean M (the same for every room they have not rated) and a size (the variance of any
-    room before anything is seen). Zhi-Xuan's baseline (22 Oct) reads both off the text ranges: M = the mean of
-    the text middles, size = the average precision of the text widths. Used as they are, both are biased: most
-    text ranges come after some rooms have been seen, so they are already shifted and narrowed by learning,
-    and a wrong M shifts every unrated room by the same amount, which the model mistakes for the shared part c
-    (in simulation c then fits as 0). So:
-      * size: fitted from *all* the person's ranges (before and after seeing), each divided by the share of
-        prior variance the learner says was left at that moment, on the log scale where width noise is
-        symmetric (29 Oct: "fit the prior size from all the ranges"). lambda scales it for everyone (it absorbs
-        ranges covering more or less than +- Z sd).
-      * M: not estimated at all but integrated out (a flat prior per person). The log likelihood is exactly
-        quadratic in M, so three passes give the parabola and the integral is closed-form.
+    """log p(this person's answers | model, settings). detail=True also returns per-screen parts.
+    Prior size: fitted from all the person's ranges. Prior mean M: integrated out (log lik is a parabola in M).
     """
     if not hasattr(person, "_cache"):
         person._cache = (Layout(person.rooms), person_prior(person))

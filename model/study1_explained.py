@@ -81,21 +81,10 @@ print(change("1234", [0, 1, 2, 3], 2)) # "3412"
 
 # 2. the person's belief: the kernel
 
-# how much a person likes room x is U(x), which they don't know exactly
-# their belief about all rooms is one gaussian (a gaussian process over rooms)
-
-# U(x) is built from independent parts:
-#   U(x) = c0 + g_furniture(x) + g_lighting(x) + g_wall(x) + g_decor(x) + d(x)
-#   c0       shared by every room              variance size * c
-#   g_f(v)   one per option of each feature    variance size * w_f
-#   d(x)     specific to the room              variance size * d
-# with c + w_1 + w_2 + w_3 + w_4 + d = 1, so size is the variance of any one room
-
-# so the covariance of two rooms is
-#   size * (c + sum over f of w_f [same option of f] + d [same room])
-
-# the belief also carries the 16 option parts g_f(v),
-# because task 3 shows options on their own
+# belief about how much they like each room = one gaussian over all rooms
+# covariance of two rooms = size * (c + sum of w_f for shared options + d if same room)
+# c + w_1..w_4 + d = 1
+# the 16 option parts are in the belief too (task 3 shows options alone)
 
 # the layout: where each room and each option part sits in the belief vector
 # first the person's rooms, then the 16 option parts (4 features x 4 options)
@@ -215,10 +204,8 @@ def log_density_mvn(x, C):
 
 # 4. what one look does to the belief
 
-# a look at room x gives an impression o = U(x) + noise, noise variance sigma^2
-# bayes' rule for gaussians:
-#   every element moves by (its covariance with x) / (variance of x + noise) * (o - expected)
-#   every variance shrinks by (its covariance with x)^2 / (variance of x + noise)
+# seeing room x gives impression = true liking + noise (variance sigma^2)
+# each room moves by cov(room, x) / (var(x) + noise) * surprise
 
 # example: see room "1234", impression 10 above what was expected
 
@@ -240,10 +227,8 @@ for r, m in zip(example_layout["rooms"], new_mean):
 
 # the seen room moves most, the room sharing 3 options next, the room sharing none least
 
-# with several things on screen at once the same rule works with matrices:
-#   H = what is seen, C = cov[H, H] + noise
-#   gain G = cov[:, H] C^-1
-#   mean moves by G (o - mean[H]), cov shrinks by G cov[H, :]
+# several things on screen: same rule with matrices
+#   gain = cov[:, seen] @ inv(cov[seen, seen] + noise)
 
 # 5. what is on screen in each kind of round
 
@@ -456,11 +441,7 @@ default_settings = {
     "kappa": 1.0, "rep": 3.0, "omega": 0.3, "tau": 8.0
 }
 
-# the optimiser works with numbers that can be anything (-inf to inf)
-# so each setting is stored transformed:
-#   positive settings as their log
-#   r (between 0 and 1) as its logit
-#   shares via a softmax, so they stay positive and sum to 1
+# optimiser needs unbounded numbers: log for positive settings, logit for r, softmax for shares
 
 def names_of_free_settings(model):
     shares = {
@@ -566,23 +547,10 @@ print(unpack(models["M4"], theta))
 
 # 8. the likelihood
 
-# how probable are a person's answers, given a model and settings?
-# go through their screens in order, keeping track of their belief (mean m, covariance S)
-
-# on each screen
-#   a. ranges given from text (before seeing)
-#      the middle is scored against the current expectation for that room
-#        (sd tau for how room expectations differ, plus slider noise rep)
-#      the width is scored against the current sd
-#      then the reported middle is taken as the person's expectation ("face value")
-#   b. what is seen, and the ratings after it
-#      the impressions are never reported
-#      each rating moves by (gain) x (surprise), and the surprises are gaussian with
-#        kappa^2 times the size the person's own belief expects
-#      so the moves of all rooms rated on the screen are jointly gaussian: that density is the score
-#      then the belief is updated with the most likely surprises given the ratings,
-#        and the reported middles are taken at face value
-#      the widths after are scored against the updated sd
+# log probability of a person's answers, screen by screen
+# a. ranges from text: score middle and width, then use the middle as the room's expectation
+# b. ratings after seeing: impressions are hidden, so score the rating changes as one joint gaussian,
+#    then update the belief with the most likely impressions
 
 # a and b for the number models (everything except m7)
 
@@ -665,10 +633,8 @@ def score_seen_numbers(event, layout, settings, mean, cov, reported, size, width
 
 # 9. the order-only model (m7)
 
-# the person learns only which impression was bigger on each screen
-# for one order (best first), the belief is updated one pair at a time:
-# "a beat b" is a probit observation, and the gaussian is replaced by the gaussian
-# with the same mean and covariance (moment matching, as in trueskill / chu and ghahramani 2005)
+# m7: the person only learns which impression was bigger
+# update for one order, one pair at a time (approximated by a gaussian)
 
 def order_update(mean, cov, items, noise, kappa, order):
     log_prob = 0.0
@@ -694,8 +660,8 @@ def order_update(mean, cov, items, noise, kappa, order):
 
     return mean, cov, log_prob
 
-# the order isn't reported, so average over every possible order, weighted by its probability
-# one room on screen: no order, nothing learned
+# order isn't reported: average over all orders
+# one room on screen: nothing learned
 
 def score_seen_order(event, layout, settings, mean, cov, reported, size, widths):
     _, _, order_items = on_screen(event, layout, settings)
@@ -793,14 +759,9 @@ def one_pass(model, settings, person, layout, M, size):
 
 # 10. the person's prior
 
-# zhi-xuan's baseline (22 oct): mean of the text middles, average precision of the text widths
-# used as they are, both bias the fit (c fits as 0 when it is really 0.2):
-#   most text ranges come after some learning, so they are already narrower and shifted
-#   a wrong mean shifts every unrated room by the same amount, which looks exactly like c
-# so instead
-#   size: fitted from all the person's ranges, each divided by the share of prior variance
-#         left at that moment (on the log scale), times lam
-#   mean M: integrated out (flat prior per person)
+# prior size: from all the person's ranges
+# prior mean M: integrated out
+# baseline_prior gives the starting point for both
 
 def text_ranges(person):
     ranges = []
@@ -819,10 +780,7 @@ def baseline_prior(person):
         precisions.append(1 / sd ** 2)
     return float(np.mean(middles)), float(1 / np.mean(precisions))
 
-# the log likelihood is exactly quadratic in M (everything is gaussian and linear in M)
-# so three passes at M0 - h, M0, M0 + h give the parabola  a (M - M0)^2 + b (M - M0) + y0
-# and the integral over M of exp(parabola) is closed form:
-#   peak + 0.5 log(pi / -a)
+# log likelihood is a parabola in M: 3 passes give it, then integrate exactly
 
 def person_loglik(model, settings, person, detail=False):
     layout = make_layout(person["rooms"])
@@ -945,10 +903,7 @@ def report(rng, expected, sd, settings):
     high = max(-50, min(50, high))
     return (float(min(low, high)), float(max(low, high)))
 
-# one simulated participant
-# their prior: mean M (varies across people) plus room-specific expectations (sd tau)
-# prior size prior_sd^2 (varies across people)
-# their true liking is drawn from their own prior
+# one simulated participant: random prior, true liking drawn from it, then the task
 
 def simulate_person(model, settings, rng, pid="sim", mean_sd=10.0, prior_sd=12.0, prior_sd_spread=0.2):
     rounds = design(rng)
@@ -1134,9 +1089,6 @@ def cross_validate(model, people, folds=5, seed=0):
 
     return held_out
 
-# picking a model
-# rank by summed held-out log likelihood
-# standard error of each model's gap to the best, paired over people
 # pick the simplest model within one standard error of the best
 
 simplicity = ["M1", "M2", "M3", "M8", "M4", "M5"] # fewest settings first; m7 isn't nested in these
