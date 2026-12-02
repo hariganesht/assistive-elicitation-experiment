@@ -12,11 +12,12 @@
 // when a room is rated again, the earlier answer is shown faintly
 //
 // url options
-//   ?block=feature        run only these blocks, in this order, without the intro (&full=1 keeps the intro)
+//   ?block=feature        which task(s) to run (otherwise one is picked at random)
+//   ?skip=1               skip the welcome page and tutorials (for testing)
 //   ?tasks=2              tasks per block
 //   ?wording=90           ask for a range people are "90% sure" about
 //   ?debug=1              short version (one task per block, no waiting)
-//   ?viz=1                split screen: task on the left, the model's graphs on the right
+//   ?viz=1                split screen: task on the left, the model's graphs on the right (starts at the task; &full=1 keeps the intro)
 //   ?seed=123             fixed randomisation
 //   ?PROLIFIC_PID=... or ?pid=...   participant id (otherwise a random one)
 import { FEATURES, LEVELS, DESCRIPTIONS, FEATURE_NAMES, ROOM_SETTINGS, roomPicture } from "./room.js?v=7";
@@ -55,7 +56,7 @@ const params = new URLSearchParams(location.search);
 const DEBUG = params.has("debug");
 const VIZ = params.has("viz");
 const ONLY = params.get("block");                  // ?block=feature,single
-const FULL = params.has("full") || (!VIZ && !ONLY);
+const FULL = !params.has("skip") && (!VIZ || params.has("full"));   // ?skip=1 skips the intro
 if (params.get("wording")) CONFIG.rangeWording = params.get("wording");
 ROOM_SETTINGS.window = CONFIG.roomWindow;
 ROOM_SETTINGS.exposure = CONFIG.roomExposure;
