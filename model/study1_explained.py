@@ -1,9 +1,8 @@
-# %%
-# study 1 model - notebook version
-# same maths as study1model.py, written out step by step so it can be read top to bottom
-# run the cells in order (shift + enter)
+# study 1 model, written out step by step
+# same maths as study1model.py, so it can be read top to bottom
+# run: python3 study1_explained.py (prints the examples and the checks at the end)
 
-# what this notebook does
+# what this file does
 # 1. rooms, options, and how many options two rooms share
 # 2. the person's belief: one gaussian over all rooms (the kernel)
 # 3. how a range on the slider is read
@@ -16,9 +15,8 @@
 # 10. the person's prior: size from all ranges, mean integrated out
 # 11. simulating a participant
 # 12. fitting, cross-validation, picking a model
-# 13. checking this notebook against study1model.py
+# 13. checking this file against study1model.py
 
-# %%
 # imports
 
 import math
@@ -30,7 +28,6 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.special import log_ndtr
 
-# %%
 # constants
 
 features = ["furniture", "lighting", "wall", "decor"]
@@ -43,7 +40,6 @@ width_floor = 1.0
 
 log_2pi = math.log(2 * math.pi)
 
-# %%
 # 1. rooms and options
 
 # a room is a 4 character code, one digit per feature, each digit an option 1 to 4
@@ -54,7 +50,6 @@ room = "1234"
 for feature, option in zip(features, room):
     print(feature, option)
 
-# %%
 # how many options two rooms share (0 to 4)
 
 def n_shared(room_a, room_b):
@@ -64,11 +59,10 @@ def n_shared(room_a, room_b):
             count += 1
     return count
 
-n_shared("1234", "1234") # 4
-n_shared("1234", "1244") # 3
-n_shared("1234", "4321") # 0
+print(n_shared("1234", "1234")) # 4
+print(n_shared("1234", "1244")) # 3
+print(n_shared("1234", "4321")) # 0
 
-# %%
 # change some features of a room by moving each option on by `step` (4 wraps round to 1)
 # used to make neighbours and alternatives
 
@@ -82,10 +76,9 @@ def change(room, features_to_change, step):
             new_room += digit
     return new_room
 
-change("1234", [0], 1) # "2234"
-change("1234", [0, 1, 2, 3], 2) # "3412"
+print(change("1234", [0], 1)) # "2234"
+print(change("1234", [0, 1, 2, 3], 2)) # "3412"
 
-# %%
 # 2. the person's belief: the kernel
 
 # how much a person likes room x is U(x), which they don't know exactly
@@ -104,7 +97,6 @@ change("1234", [0, 1, 2, 3], 2) # "3412"
 # the belief also carries the 16 option parts g_f(v),
 # because task 3 shows options on their own
 
-# %%
 # the layout: where each room and each option part sits in the belief vector
 # first the person's rooms, then the 16 option parts (4 features x 4 options)
 
@@ -147,7 +139,6 @@ def make_layout(rooms):
 def option_index(layout, f, v):
     return layout["n_rooms"] + 4 * f + v
 
-# %%
 # the prior covariance of the whole belief vector [U(rooms), g]
 
 def prior_covariance(layout, settings, size):
@@ -175,7 +166,6 @@ def prior_covariance(layout, settings, size):
 
     return size * K
 
-# %%
 # small example: three rooms
 
 example_settings = {"c": 0.2, "w": np.array([0.08, 0.08, 0.08, 0.08]), "d": 0.48}
@@ -185,12 +175,11 @@ example_layout = make_layout(["1234", "1244", "4321"])
 K = prior_covariance(example_layout, example_settings, size=1.0)
 
 # the rooms block: 1 on the diagonal, more covariance for rooms sharing more options
-np.round(K[:3, :3], 3)
+print(np.round(K[:3, :3], 3))
 
 # "1234" and "1244" share 3 options: 0.2 + 3 * 0.08 = 0.44
 # "1234" and "4321" share none: just c = 0.2
 
-# %%
 # 3. reading a range on the slider
 
 # a range (low, high): the middle is the person's guess, the width is 4 sd
@@ -203,10 +192,9 @@ def width(rng):
 
 example_range = (10, 30)
 
-mid(example_range) # 20
-width(example_range) # 20, so sd = 5
+print(mid(example_range)) # 20
+print(width(example_range)) # 20, so sd = 5
 
-# %%
 # a reported width is noisy: log width ~ normal(log of 4 * the model's sd, omega^2)
 # this is the log density of one reported width
 
@@ -214,7 +202,6 @@ def log_density_width(w, model_sd, omega):
     z_score = (math.log(w) - math.log(2 * z * model_sd)) / omega
     return -0.5 * z_score ** 2 - math.log(omega) - 0.5 * log_2pi
 
-# %%
 # log density of a multivariate normal with mean 0 and covariance C
 # (via the cholesky factor, which also fails safely if C is not valid)
 
@@ -226,7 +213,6 @@ def log_density_mvn(x, C):
     y = np.linalg.solve(L, x)
     return float(-0.5 * y @ y - np.log(np.diag(L)).sum() - 0.5 * len(x) * log_2pi)
 
-# %%
 # 4. what one look does to the belief
 
 # a look at room x gives an impression o = U(x) + noise, noise variance sigma^2
@@ -254,13 +240,11 @@ for r, m in zip(example_layout["rooms"], new_mean):
 
 # the seen room moves most, the room sharing 3 options next, the room sharing none least
 
-# %%
 # with several things on screen at once the same rule works with matrices:
 #   H = what is seen, C = cov[H, H] + noise
 #   gain G = cov[:, H] C^-1
 #   mean moves by G (o - mean[H]), cov shrinks by G cov[H, :]
 
-# %%
 # 5. what is on screen in each kind of round
 
 # the four kinds of screen
@@ -337,7 +321,6 @@ def on_screen(event, layout, settings):
 
     raise ValueError(event["kind"])
 
-# %%
 # 6. the data
 
 # one participant = a list of events (one per screen where something is seen)
@@ -356,7 +339,6 @@ example_rating = {
     "after": (5, 15)
 }
 
-# %%
 # every room a person meets, in the order they first appear
 
 def rooms_of(events):
@@ -375,7 +357,6 @@ def rooms_of(events):
 def make_person(pid, events):
     return {"pid": pid, "events": events, "rooms": rooms_of(events)}
 
-# %%
 # read one participant's file, as saved by the task page
 
 def read_range(x):
@@ -433,7 +414,6 @@ def load_folder(folder):
         people.append(load_page_file(path))
     return people
 
-# %%
 # 7. the models
 
 # the models differ in three ways
@@ -458,7 +438,6 @@ models = {
 #   additive    c + 4 equal w + d = 1
 #   perfeature  c + w_1 + w_2 + w_3 + w_4 + d = 1
 
-# %%
 # the settings (one set shared by everyone)
 
 #   c, w, d   shares of the prior variance (sum to 1)
@@ -477,7 +456,6 @@ default_settings = {
     "kappa": 1.0, "rep": 3.0, "omega": 0.3, "tau": 8.0
 }
 
-# %%
 # the optimiser works with numbers that can be anything (-inf to inf)
 # so each setting is stored transformed:
 #   positive settings as their log
@@ -513,7 +491,6 @@ def sigmoid(x):
 def logit(q):
     return math.log(q / (1 - q))
 
-# %%
 # from the optimiser's numbers to settings
 
 def unpack(model, theta):
@@ -547,7 +524,6 @@ def unpack(model, theta):
     }
     return settings
 
-# %%
 # from settings to the optimiser's numbers (for starting points and simulated truths)
 
 def pack(model, s):
@@ -583,13 +559,11 @@ def pack(model, s):
 
     return np.array([out[name] for name in names_of_free_settings(model)])
 
-# %%
 # round trip: pack then unpack gives the same settings back
 
 theta = pack(models["M4"], default_settings)
-unpack(models["M4"], theta)
+print(unpack(models["M4"], theta))
 
-# %%
 # 8. the likelihood
 
 # how probable are a person's answers, given a model and settings?
@@ -610,7 +584,6 @@ unpack(models["M4"], theta)
 #        and the reported middles are taken at face value
 #      the widths after are scored against the updated sd
 
-# %%
 # a and b for the number models (everything except m7)
 
 def score_text_ranges(event, layout, settings, mean, cov, reported, M, size, texts, widths):
@@ -640,7 +613,6 @@ def score_text_ranges(event, layout, settings, mean, cov, reported, M, size, tex
 
     return ll
 
-# %%
 def score_seen_numbers(event, layout, settings, mean, cov, reported, size, widths):
     seen, noise, _ = on_screen(event, layout, settings)
 
@@ -691,7 +663,6 @@ def score_seen_numbers(event, layout, settings, mean, cov, reported, size, width
 
     return ll, new_mean, new_cov
 
-# %%
 # 9. the order-only model (m7)
 
 # the person learns only which impression was bigger on each screen
@@ -723,7 +694,6 @@ def order_update(mean, cov, items, noise, kappa, order):
 
     return mean, cov, log_prob
 
-# %%
 # the order isn't reported, so average over every possible order, weighted by its probability
 # one room on screen: no order, nothing learned
 
@@ -786,7 +756,6 @@ def score_seen_order(event, layout, settings, mean, cov, reported, size, widths)
 
     return ll, new_mean, new_cov
 
-# %%
 # one pass over a person's screens, for a given prior mean M and prior size
 
 def one_pass(model, settings, person, layout, M, size):
@@ -822,7 +791,6 @@ def one_pass(model, settings, person, layout, M, size):
 
     return total, parts, texts, widths
 
-# %%
 # 10. the person's prior
 
 # zhi-xuan's baseline (22 oct): mean of the text middles, average precision of the text widths
@@ -851,7 +819,6 @@ def baseline_prior(person):
         precisions.append(1 / sd ** 2)
     return float(np.mean(middles)), float(1 / np.mean(precisions))
 
-# %%
 # the log likelihood is exactly quadratic in M (everything is gaussian and linear in M)
 # so three passes at M0 - h, M0, M0 + h give the parabola  a (M - M0)^2 + b (M - M0) + y0
 # and the integral over M of exp(parabola) is closed form:
@@ -899,7 +866,6 @@ def group_loglik(model, theta, people):
         total += person_loglik(model, settings, person)
     return total
 
-# %%
 # 11. simulating a participant
 
 # the rooms used in the task
@@ -914,7 +880,6 @@ preference_alternatives = [1, 1, 2, 2]
 # similar rooms in task 1 share 3, 2 and 0 options with the room seen
 similar = [3, 2, 0]
 
-# %%
 # the rounds one participant gets (blocks in order: single, comparison, feature)
 
 def design(rng):
@@ -968,7 +933,6 @@ def design(rng):
 
     return rounds
 
-# %%
 # a range on the slider: middle with noise, width 4 sd with log-normal noise
 # whole points, between -50 and 50
 
@@ -981,7 +945,6 @@ def report(rng, expected, sd, settings):
     high = max(-50, min(50, high))
     return (float(min(low, high)), float(max(low, high)))
 
-# %%
 # one simulated participant
 # their prior: mean M (varies across people) plus room-specific expectations (sd tau)
 # prior size prior_sd^2 (varies across people)
@@ -1092,7 +1055,6 @@ def simulate_group(model, settings, n, seed=0):
         people.append(simulate_person(model, settings, rng, pid=f"sim{i}"))
     return people
 
-# %%
 # look at one simulated person
 
 true_settings = {
@@ -1108,7 +1070,6 @@ for event in people[0]["events"][:5]:
     for rating in event["ratings"]:
         print("   ", rating["room"], rating["role"], rating["before"], rating["after"])
 
-# %%
 # its log likelihood under each model, at the true settings
 
 for key in ["M1", "M2", "M3", "M4", "M5", "M7", "M8"]:
@@ -1116,7 +1077,6 @@ for key in ["M1", "M2", "M3", "M4", "M5", "M7", "M8"]:
     settings = unpack(model, pack(model, true_settings)) # as close as that model can get
     print(key, round(person_loglik(model, settings, people[0]), 2))
 
-# %%
 # 12. fitting
 
 # one set of settings for everyone, by maximum likelihood
@@ -1151,7 +1111,6 @@ def fit(model, people, starts=None, maxiter=200):
         "converged": bool(best.success)
     }
 
-# %%
 # cross-validation by person
 # fit on everyone except one group, score the held-out group, for every group
 
@@ -1175,7 +1134,6 @@ def cross_validate(model, people, folds=5, seed=0):
 
     return held_out
 
-# %%
 # picking a model
 # rank by summed held-out log likelihood
 # standard error of each model's gap to the best, paired over people
@@ -1206,8 +1164,7 @@ def compare(held_out):
     pick = min(within, key=simplicity.index)
     return rows, best, pick
 
-# %%
-# 13. checking this notebook against study1model.py
+# 13. checking this file against study1model.py
 # same people, same settings: the log likelihoods should agree
 
 import study1model as sm
@@ -1233,7 +1190,6 @@ for key in ["M1", "M2", "M3", "M4", "M5", "M7", "M8"]:
         biggest_gap = max(biggest_gap, abs(mine - theirs))
     print(key, "biggest difference:", biggest_gap)
 
-# %%
 # the simulator too: same seed, same people
 
 sm_true = sm.Params(c=0.2, w=np.full(4, 0.08), d=0.48, lam=1.0, sigma=5.8, gamma=0.5, r=0.5,
@@ -1247,4 +1203,4 @@ for mine, theirs in zip(people, sm_people):
             if my_rating["before"] != their_rating.before or my_rating["after"] != their_rating.after:
                 same = False
 
-same
+print("simulators give the same people:", same)
