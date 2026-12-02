@@ -90,7 +90,12 @@ are no better than the true ones, so no bias is left from these two.
 - `check_order.py`: the order update's probability, mean and covariance match 2 million samples.
 - Round trip: simulated people written in the page's format and read back give the same likelihood.
 - The page's own file (a full scripted run of the site) loads: 20 screens, 42 rooms.
-- Recovery: see `results/recovery.md` (written by `run_recovery.py`).
+- Recovery (40 simulated people per model, 3-fold cross-validation by person; `results/recovery.md`):
+  the one-standard-error rule picks the right model for 5 of the 6 number models. The miss: data made with
+  M2 (flat) picks M3, which contains M2 and fits it 5 points better held out. Settings come back close
+  (σ, γ, κ, rep, ω, τ within about 10%); c comes back a little low (0.14 for 0.2, 0.21 for 0.3) and r low
+  (0.37 for 0.5). The order-only model M7 is slow to fit and its 22 fits are not done yet; rerun
+  `python3 run_recovery.py` to add them (it continues where it stopped).
 
 ## What changed from v6
 

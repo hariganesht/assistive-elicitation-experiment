@@ -81,7 +81,10 @@ def run(args):
 
 def report():
     done = json.loads((OUT / "recovery.json").read_text())
-    truths = [t for t in TRUTHS if any(r["truth"] == t for r in done)]
+    have = {(r["truth"], r["model"]) for r in done if r["fold"] != "all"}
+    fitted = [m for m in FITTED if all((t, m) in have for t in TRUTHS)]   # models with results everywhere
+    missing = [m for m in FITTED if m not in fitted]
+    truths = [t for t in TRUTHS if t in fitted]       # a column is only meaningful if its true model is a row
     lines = ["# Model recovery on simulated people (cross-validation by person)", "",
              "Each column: data made with that model. Each row: a fitted model's summed held-out log likelihood,",
              "behind the best for that column (paired standard error over people in brackets). **best** = highest;",
@@ -92,7 +95,7 @@ def report():
     table, picks = {}, {}
     for t in truths:
         held = {}
-        for m in FITTED:
+        for m in fitted:
             parts = {}
             for r in done:
                 if r["truth"] == t and r["model"] == m and r["fold"] != "all":
@@ -101,11 +104,11 @@ def report():
                 held[m] = [parts[i] for i in sorted(parts)]
         n = max((len(v) for v in held.values()), default=0)
         held = {m: v for m, v in held.items() if len(v) == n and n > 0}
-        if len(held) == len(FITTED):
+        if len(held) == len(fitted):
             rows, best, pick = sm.compare(held)
             table[t] = {r["model"]: r for r in rows}
             picks[t] = (best, pick)
-    for m in FITTED:
+    for m in fitted:
         cells = []
         for t in truths:
             if t not in table:
@@ -117,7 +120,10 @@ def report():
             cells.append(("**best**" if m == best else f"{r['behind_best']:.1f} ({r['se']:.1f})") + mark)
         lines.append(f"| {sm.MODELS[m].name} | " + " | ".join(cells) + " |")
     right = sum(1 for t, (b, p) in picks.items() if p == t)
-    lines += ["", f"Right model picked: {right} of {len(picks)} complete columns.", "",
+    lines += ["", f"Right model picked: {right} of {len(picks)} complete columns."]
+    if missing:
+        lines += ["", f"Not yet fitted everywhere, so left out of this table (rows and columns): {', '.join(missing)}."]
+    lines += ["",
               "## Settings of the true model, fitted to everyone (truth in brackets)", "",
               "| Made with | c | w (furniture, lighting, walls, decor) | d | λ | σ | γ | r | κ | rep | ω | τ |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
