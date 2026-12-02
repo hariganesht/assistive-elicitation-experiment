@@ -808,7 +808,7 @@ async function finish() {
   if (CONFIG.downloadAtEnd || DEBUG) {
     const file = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     if (DEBUG) done.append(el("p", { class: "small", text: saved ? "(debug) Answers saved." : "(debug) Answers were not sent." }));
-    done.append(el("p", { text: `Please download your answers and send the file to the researcher. Your participant ID is ${data.participant}.` }),
+    done.append(el("p", { text: "Please download your answers." }),
       el("a", { class: "button", href: URL.createObjectURL(file), download: `study1-${data.participant}.json`, text: "Download answers" }));
   }
   // no link back to prolific on the end screen for now
