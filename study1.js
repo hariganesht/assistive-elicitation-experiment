@@ -20,7 +20,7 @@
 //   ?viz=1                split screen: task on the left, the model's graphs on the right (starts at the task; &full=1 keeps the intro)
 //   ?seed=123             fixed randomisation
 //   ?PROLIFIC_PID=... or ?pid=...   participant id (otherwise a random one)
-import { FEATURES, LEVELS, DESCRIPTIONS, FEATURE_NAMES, ROOM_SETTINGS, roomPicture } from "./room.js?v=7";
+import { FEATURES, LEVELS, DESCRIPTIONS, FEATURE_NAMES, ROOM_SETTINGS, roomPicture } from "./room.js?v=8";
 
 // ---------------------------------------------------------------- settings
 const CONFIG = {

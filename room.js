@@ -89,7 +89,7 @@ export class Room {
     this.ceiling = this.box(13, 0.14, 9, this.ceilMat, 0, 5.8, -0.4);
     this.fixed.add(this.floor, this.back, ...this.sides, this.ceiling);
     // rug large enough that every sofa and chair stands wholly on it
-    this.props.add(this.box(8.0, 0.03, 5.2, new THREE.MeshStandardMaterial({ color: 0xc6b79f }), 0, 0.09, -0.7));
+    this.props.add(this.box(8.0, 0.03, 5.9, new THREE.MeshStandardMaterial({ color: 0xc6b79f }), 0, 0.09, -1.05));
     this.table.add(this.box(2.3, 0.18, 1.15, this.wood, 0, 0.62, 0.45));
     for (const x of [-0.92, 0.92]) for (const z of [0.05, 0.85]) this.table.add(this.box(0.12, 0.55, 0.12, this.wood, x, 0.32, z));
     // window: night sky with a few stars; unlit materials so the room's lights don't brighten it
