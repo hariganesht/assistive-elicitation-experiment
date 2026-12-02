@@ -1,7 +1,8 @@
 // study 1 task page: what people learn about their own taste from seeing rooms
 //
-// flow: welcome -> slider tutorial -> options tutorial + quiz -> one task (8 rounds) -> save -> thank you
+// flow: enter id -> welcome -> slider tutorial -> options tutorial + quiz -> one task (8 rounds) -> save -> thank you
 // each participant does one of the three tasks, picked at random (CONFIG.onePart)
+// at the end, participants download their answers; the file holds the id they entered
 //   task 1 (single rooms)  read a room, rate -> see it, rate again -> rate 3 similar rooms from text
 //   task 2 (comparisons)   see a room, rate -> read 1 or 2 other rooms, rate -> see them all with the first room, rate again
 //   task 3 (features)      see a room, rate -> read 3 versions with one feature changed, rate
@@ -27,6 +28,8 @@ const CONFIG = {
   dataPipeId: "",
   saveUrl: "",
   completionUrl: "",       // not used
+  askId: true,             // first screen: the participant types their id
+  downloadAtEnd: true,     // end screen: a button to download the answers (file named and tagged with the id)
   minFeatureViewMs: 5000,  // min time on each options screen
   minRoomViewMs: 3000,     // min time on each screen with room pictures
   // rounds per task (max 8 each); with 8, no room appears in two rounds
@@ -161,8 +164,7 @@ const data = {
   blockOrder: blocks.map((b) => b.kind), featureSet,
   practice: null, check: [], features: [], optionCheck: [], reminders: [], events: [], records: [], demographics: null, finishedAt: null,
 };
-const backupKey = `study1-${data.participant}`;
-function backup() { try { localStorage.setItem(backupKey, JSON.stringify(data)); } catch (e) { /* carry on */ } }
+function backup() { try { localStorage.setItem(`study1-${data.participant}`, JSON.stringify(data)); } catch (e) { /* carry on */ } }
 
 // ---------------------------------------------------------------- helpers
 const screenEl = document.querySelector("#screen");
@@ -300,6 +302,24 @@ let eventIndex = -1;
 const nextEvent = () => ++eventIndex;
 
 // ---------------------------------------------------------------- screens: introduction
+// first screen: the participant types their id (letters, numbers, - and _)
+async function askId() {
+  const card = newCard(); card.classList.add("welcome");
+  const input = el("input", { type: "text", class: "pid", maxlength: "40", "aria-label": "Participant ID", autocomplete: "off" });
+  input.value = params.get("PROLIFIC_PID") || params.get("pid") || "";
+  card.append(lead("Please enter your participant ID."), input);
+  input.focus();
+  await nextButton(card, { label: "Next", ready: () => {
+    const id = input.value.trim();
+    if (!id) return "Please enter your participant ID.";
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return "Please use only letters, numbers, - and _.";
+    return true;
+  } });
+  data.participant = input.value.trim();
+  data.idEntered = true;
+  backup();
+}
+
 async function welcome() {
   const card = newCard(); card.classList.add("welcome");   // centred on the page
   // consent is handled on prolific
@@ -774,7 +794,7 @@ async function save() {
   return false;
 }
 
-// no download button for participants (only with ?debug=1, for testing)
+// end screen: download button with the id (CONFIG.downloadAtEnd, or ?debug=1)
 async function finish() {
   setProgress(0.98);
   data.finishedAt = new Date().toISOString();
@@ -785,9 +805,10 @@ async function finish() {
   data.saved = saved; backup();
   setProgress(1);
   const done = newCard(); done.append(el("h1", { text: "Thank you" }), el("p", { text: "You have completed the study." }));
-  if (DEBUG) {
+  if (CONFIG.downloadAtEnd || DEBUG) {
     const file = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
-    done.append(el("p", { class: "small", text: saved ? "(debug) Answers saved." : "(debug) Answers were not sent." }),
+    if (DEBUG) done.append(el("p", { class: "small", text: saved ? "(debug) Answers saved." : "(debug) Answers were not sent." }));
+    done.append(el("p", { text: `Please download your answers and send the file to the researcher. Your participant ID is ${data.participant}.` }),
       el("a", { class: "button", href: URL.createObjectURL(file), download: `study1-${data.participant}.json`, text: "Download answers" }));
   }
   // no link back to prolific on the end screen for now
@@ -795,6 +816,7 @@ async function finish() {
 
 // ---------------------------------------------------------------- run
 window.study1 = data;
+if (CONFIG.askId) await askId();
 if (VIZ) {
   document.body.classList.add("viz");
   const panel = document.querySelector("#vizPanel");

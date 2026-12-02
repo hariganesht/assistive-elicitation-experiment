@@ -243,3 +243,6 @@ label.inline{display:inline}
 .row-grid.three .room-view{max-width:none}
 .range .below{display:flow-root}
 .range.static{margin-bottom:14px}
+
+/* participant id box */
+input.pid{font:inherit;font-size:1.1em;padding:8px 10px;width:260px;max-width:100%;border:1px solid #bbb;border-radius:4px;margin:6px 0 4px}
