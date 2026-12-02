@@ -1,9 +1,10 @@
 # Study 1 model code (version 7, 2 Dec 2026)
 
 Models of how people learn their own taste in rooms, fitted to the data the task page (`../study1.html`) saves.
-Written for the task as it is on 2 Dec 2026: 4 single-room rounds, 4 comparison rounds (2 with one new room,
-2 with two), 4 feature rounds showing the three options on their own with the first room on screen again, no
-"pick the best". Python (numpy, scipy). The maths follows model v6 (project docs `study-1-model-v6`,
+The site now gives each participant one task (single rooms, comparisons or features), 8 rounds, no room repeated.
+Fitting (`fit_data.py`) works on this as it is. The simulator (`design()` in `study1model.py`, used by the recovery
+runs) still simulates the earlier design (4 rounds of each task per person) and needs updating before recovery is
+rerun for the new design. Python (numpy, scipy). The maths follows model v6 (project docs `study-1-model-v6`,
 `notes-prior-sigma`, `notes-m2-order`); what changed is listed at the end.
 
 ## Files

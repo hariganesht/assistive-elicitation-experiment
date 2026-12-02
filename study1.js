@@ -1,6 +1,7 @@
 // study 1 task page: what people learn about their own taste from seeing rooms
 //
-// flow: welcome -> slider tutorial -> options tutorial + quiz -> three tasks -> save -> thank you
+// flow: welcome -> slider tutorial -> options tutorial + quiz -> one task (8 rounds) -> save -> thank you
+// each participant does one of the three tasks, picked at random (CONFIG.onePart)
 //   task 1 (single rooms)  read a room, rate -> see it, rate again -> rate 3 similar rooms from text
 //   task 2 (comparisons)   see a room, rate -> read 1 or 2 other rooms, rate -> see them all with the first room, rate again
 //   task 3 (features)      see a room, rate -> read 3 versions with one feature changed, rate
@@ -28,9 +29,10 @@ const CONFIG = {
   completionUrl: "",       // not used
   minFeatureViewMs: 5000,  // min time on each options screen
   minRoomViewMs: 3000,     // min time on each screen with room pictures
-  // tasks per block (max 4 single, 4 comparison, 8 feature)
-  // with 4 feature tasks each feature is changed once (one of two balanced room sets)
-  counts: { single: 4, preference: 4, feature: 4 },
+  // rounds per task (max 8 each); with 8, no room appears in two rounds
+  // with 4 feature rounds each feature is changed once (one of two balanced room sets)
+  counts: { single: 8, preference: 8, feature: 8 },
+  onePart: true,                   // each participant does one task, picked at random (?block= picks it)
   prefAlternatives: [1, 1, 2, 2],  // other rooms per comparison: 1 or 2
   featureStep3: "options",         // "options": first room + each option on its own;
                                    // "rooms": first room + the three changed rooms in full
@@ -83,9 +85,10 @@ function newId() {
 
 // rooms are option labels 1-4 for (furniture, lighting, wall, decor)
 // which real option is 1, 2, ... is shuffled per participant below
-// each set of 4 rooms uses every option once; no room appears in more than one task
-const SINGLE_ROOMS = ["1234", "2311", "4122", "3443"];
-const PREF_ROOMS = ["4232", "3313", "1141", "2424"];
+// each set of 4 rooms uses every option once
+// within each task, no room (first room, similar room, alternative or version) appears in two rounds
+const SINGLE_ROOMS = ["1234", "2311", "4122", "3443", "3332", "4213", "1424", "2141"];
+const PREF_ROOMS = ["4232", "3313", "1141", "2424", "1412", "4133", "2221", "3344"];
 const FEATURE_ROOMS = ["1223", "2431", "3312", "4144", "1442", "2214", "3133", "4321"];   // each option twice
 // first four and last four are each a balanced set (every option once, k-th room changes feature k)
 // one set is picked at random per participant
@@ -100,7 +103,7 @@ const NEIGHBOUR_STEP = [1, 1, 1, 2];
 function singleQuery(code, t) {
   const f = t % 4, g = (k) => (f + k) % 4;
   if (CONFIG.similarRooms.every((n) => n === 3)) {
-    const neighbours = CONFIG.similarRooms.map((_, k) => change(code, [g(k)], NEIGHBOUR_STEP[t]));
+    const neighbours = CONFIG.similarRooms.map((_, k) => change(code, [g(k)], NEIGHBOUR_STEP[t % 4]));
     return { kind: "single", design: t + 1, shown: [code], neighbours };
   }
   const all = [change(code, [f], 1), change(code, [g(1), g(2)], 2), change(code, [f, g(1), g(2)], 3), change(code, [0, 1, 2, 3], 2)];
@@ -132,8 +135,9 @@ function makeBlocks() {
     feature: n("feature") > 4 ? shuffle(FEATURE_ROOMS.map(featureQuery)).slice(0, n("feature"))
       : shuffle(FEATURE_ROOMS.slice(4 * featureSet, 4 * featureSet + 4).map((code, t) => ({ ...featureQuery(code, t), design: 4 * featureSet + t + 1 }))).slice(0, n("feature")),
   };
-  const order = ONLY ? ONLY.split(",").map((x) => x.trim())
+  let order = ONLY ? ONLY.split(",").map((x) => x.trim())
     : CONFIG.blockOrder === "random" ? shuffle(BLOCK_KINDS) : CONFIG.blockOrder.split(",").map((x) => x.trim());
+  if (CONFIG.onePart && !ONLY) order = [shuffle(BLOCK_KINDS)[0]];   // one task per participant
   return order.filter((kind) => tasks[kind]?.length).map((kind) => ({ kind, tasks: tasks[kind] }));
 }
 const blocks = makeBlocks();
@@ -703,9 +707,10 @@ async function runBlocks() {
   const total = blocks.reduce((n, b) => n + b.tasks.length, 0);
   let done = 0;
   for (const [bi, b] of blocks.entries()) {
-    const part = `Task ${bi + 1} of ${blocks.length}: ${BLOCK_INTRO[b.kind].title}`;
-    document.title = `Task ${bi + 1} | ${TITLE}`;
-    await taskIntro(`Task ${bi + 1}:`, BLOCK_INTRO[b.kind].title, BLOCK_INTRO[b.kind].text(b.tasks.length));
+    const one = blocks.length === 1;   // one task: no task numbers
+    const part = one ? BLOCK_INTRO[b.kind].title : `Task ${bi + 1} of ${blocks.length}: ${BLOCK_INTRO[b.kind].title}`;
+    document.title = one ? TITLE : `Task ${bi + 1} | ${TITLE}`;
+    await taskIntro(one ? "Task:" : `Task ${bi + 1}:`, BLOCK_INTRO[b.kind].title, BLOCK_INTRO[b.kind].text(b.tasks.length));
     if (b.kind === "feature" && CONFIG.featureReminder) await reminder(part);
     for (const [i, q] of b.tasks.entries()) {
       const where = `${part} (round ${i + 1} of ${b.tasks.length})`;
