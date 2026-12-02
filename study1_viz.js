@@ -1,22 +1,18 @@
-// study1_viz.js: the right half of study1.html?viz=1. The graphs follow your own answers.
+// study1_viz.js: the right half of study1.html?viz=1, graphs that follow your answers
 //
-// How the model reads your answers (the Study 1 learning model, as in fit6.py):
-//   - Start of a task: for a room you have rated, your latest rating. For a room you have not rated, the
-//     average of your ratings from descriptions so far (Zhi-Xuan's baseline prior, 22 Oct; 0 before any).
-//   - The kernel's size, k(x, x) = c + sum(w) + d, comes from your ranges (22 Oct): the average precision
-//     (1 / variance) of your ranges from descriptions, inverted, corrected for what you had already learnt when
-//     you gave each one. The sliders set how that size is shared between c, the w's and d.
-//   - sigma and gamma come from your ranges too (22 Oct: "we ideally don't want a slider for noise"): the values
-//     that make the model's ranges (± 2 sd) closest to yours, on a log scale, over every range you have given.
-//   - After you see a room, number model: your change for the room seen is spread to every room with the
-//     kernel, move(y) = S_yQ S_QQ^-1 (your change); the noise cancels out of this. The uncertainty S
-//     shrinks as in the model, with noise variance sigma^2 (1 + gamma (rooms on screen - 1)).
-//   - Order model: only which room you rated higher (or picked) is used, with the probit update.
-//   - Your answers after seeing are drawn as black marks, to compare with what the model expected.
-// The panel shows (asked for on 8, 15 and 22 Oct): your ratings and the model's guess for all rooms, grouped by
-// how many options they share with the room on screen; one room and its 12 single-feature neighbours; the
-// kernel controls and number-vs-order; and, for a preference query, how far each room moves under the number
-// model vs the order model.
+// how the model reads your answers
+//   - start of a task: rated rooms start at your latest rating; unrated rooms at the average of your text ratings (0 before any)
+//   - kernel size from your ranges: average precision of your text ranges, corrected for what you'd already learnt
+//     the sliders split that size between c, the w's and d
+//   - sigma and gamma: the values whose ranges (± 2 sd) are closest to yours on a log scale
+//   - number model, after seeing: your change for the seen room spreads to every room via the kernel
+//     move(y) = S_yQ S_QQ^-1 (your change); S shrinks with noise sigma^2 (1 + gamma (rooms on screen - 1))
+//   - order model: only which room you rated higher, probit update
+//   - your answers after seeing are black marks
+//
+// panel: your ratings and the model's guess for all rooms, grouped by options shared with the room on screen;
+// one room and its 12 one-feature neighbours; kernel controls and number vs order;
+// for comparisons, how far each room moves under the number vs the order model
 import { FEATURES, FEATURE_NAMES } from "./room.js";
 
 const SHORT = {
@@ -50,7 +46,7 @@ function invSmall(A, k) {
   }
   return M.map((r) => r.slice(k));
 }
-// Number model, uncertainty: S <- S - S_.Q (S_QQ + nv I)^-1 S_Q. S is n x n (all 256 rooms, or fewer).
+// number model, uncertainty: S <- S - S_.Q (S_QQ + nv I)^-1 S_Q (S is n x n)
 function shrink(S, Q, nv, n = N) {
   const k = Q.length, S2 = Float64Array.from(S); if (!k) return S2;
   const Ai = invSmall(Q.map((i) => Q.map((j) => S[i * n + j] + (i === j ? nv : 0))), k);
@@ -59,7 +55,7 @@ function shrink(S, Q, nv, n = N) {
   for (let r = 0; r < n; r++) for (let j = 0; j < n; j++) { let s = 0; for (let c = 0; c < k; c++) s += G[r * k + c] * S[Q[c] * n + j]; S2[r * n + j] -= s; }
   return S2;
 }
-// Order model: "i is liked more than j", the probit update (moment matched). Each room has noise nv.
+// order model: "i liked more than j", probit update (moment matched); each room has noise nv
 function seePair(B, i, j, nv) {
   const { m, S } = B;
   const u = new Float64Array(N); for (let r = 0; r < N; r++) u[r] = S[r * N + i] - S[r * N + j];
@@ -72,9 +68,9 @@ function seePair(B, i, j, nv) {
 
 // ---------------------------------------------------------------- the viz
 export function createViz(panel, { queries, mapping }) {
-  // Kernel k(x, y) = size * (c + sum_f w_f [x_f = y_f] + d [x = y]) / (c + sum w + d); noise variance
-  // sigma^2 (1 + gamma (rooms shown - 1)). size, sigma and gamma are fitted from your ranges (defaults until then).
-  const Z = 2;                                    // a range is read as the guess ± 2 sd, as in the band drawn
+  // kernel k(x, y) = size * (c + sum_f w_f [x_f = y_f] + d [x = y]) / (c + sum w + d)
+  // noise variance sigma^2 (1 + gamma (rooms shown - 1)); size, sigma, gamma fitted from your ranges
+  const Z = 2;                                    // range = guess ± 2 sd
   const P = { c: 20, w: [12.5, 12.5, 12.5, 12.5], d: 30, size: 100, sigma: 5.8, gamma: 0.5, obs: "utility",
     fitted: { size: false, sigma: false, gamma: false } };
   const total = () => P.c + P.w.reduce((a, b) => a + b, 0) + P.d;
@@ -83,19 +79,18 @@ export function createViz(panel, { queries, mapping }) {
   const describeRoom = (i) => ROOMS[i].map((v, f) => optName(f, v)).join(", ");
   const noiseVar = (k) => P.sigma * P.sigma * (1 + P.gamma * (k - 1));
 
-  // Your answers, per event: before = from the description, after = after seeing (or a similar room rated afterwards).
+  // your answers per event: before = from the description, after = after seeing (or a similar room rated afterwards)
   const hist = queries.map(() => ({ before: {}, after: {}, pick: null }));
   let K, Sb, view = { qi: 0, phase: "before", nb: null }, focusOverride = null, queued = false;
 
   function build() {
     K = new Float64Array(N * N);
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) K[i * N + j] = P.size * kshare(i, j);
-    Sb = [K];                                     // Sb[e]: the uncertainty before event e
+    Sb = [K];                                     // Sb[e]: uncertainty before event e
   }
 
-  // ------------------------------------------------------------ size, sigma and gamma from your ranges (22 Oct)
-  // Every range you have given up to event e: from descriptions (before), and after seeing (for event e, only
-  // once you have moved on). The model's range for a room is ± 2 sd of its belief at that moment.
+  // ------------------------------------------------------------ size, sigma and gamma from your ranges
+  // every range up to event e; the model's range for a room is ± 2 sd of its belief at that moment
   function rangeRecords(e) {
     const recs = [];
     for (let t = 0; t <= e; t++) {
@@ -104,8 +99,8 @@ export function createViz(panel, { queries, mapping }) {
     }
     return recs;
   }
-  // Runs the number model's uncertainty over just the rooms involved. Returns the squared log-distance between
-  // your ranges and the model's, and the mean of size / (variance left) over your ranges from descriptions.
+  // runs the uncertainty over just the rooms involved; returns the squared log-distance between your ranges
+  // and the model's, and the mean of size / (variance left) over your text ranges
   function runRanges(recs, e, sigma, gamma, size) {
     const set = new Set(recs.map((r) => r.i));
     for (let t = 0; t < e; t++) for (const c of queries[t].shown) set.add(idxOf(c));
@@ -126,7 +121,7 @@ export function createViz(panel, { queries, mapping }) {
   function fitRanges(e) {
     const recs = rangeRecords(e), text = recs.filter((r) => !r.after);
     if (!text.length) return;
-    // size: average precision of your ranges from descriptions, inverted, then corrected for what you had already learnt
+    // size: average precision of text ranges, inverted, corrected for what was already learnt
     const plain = 1 / (text.reduce((a, r) => a + (2 * Z / Math.max(r.w, 2)) ** 2, 0) / text.length);
     const sizeAt = (sg, gm) => { let sz = plain; for (let k = 0; k < 2; k++) sz = plain * runRanges(recs, e, sg, gm, sz).iu; return sz; };
     let size = sizeAt(P.sigma, P.gamma), sigma = P.sigma, gamma = P.gamma;
@@ -148,7 +143,7 @@ export function createViz(panel, { queries, mapping }) {
     if (several) { P.gamma = gamma; P.fitted.gamma = true; }
   }
 
-  // Your latest rating (midpoint) of each room up to event e; with ranges = true, the latest range itself.
+  // your latest rating (midpoint) of each room up to event e; ranges = true gives the range itself
   function ratings(e, withBefore, withAfter, ranges = false) {
     const y = new Map();
     for (let t = 0; t <= e; t++) {
@@ -158,8 +153,7 @@ export function createViz(panel, { queries, mapping }) {
     }
     return y;
   }
-  // Start of event e: your latest rating where there is one; otherwise the average of your ratings from
-  // descriptions so far (the baseline prior from the 22 Oct meeting).
+  // start of event e: your latest rating, otherwise the average of your text ratings so far
   function startOf(e) {
     const text = [];
     for (let t = 0; t <= e; t++) for (const v of Object.values(hist[t].before)) if (v) text.push(mid(v));
@@ -168,7 +162,7 @@ export function createViz(panel, { queries, mapping }) {
     for (const [i, v] of ratings(e, true, false)) m[i] = v;
     return m;
   }
-  // What event e does to the model, from the start and your answers after seeing. ready = you have rated every room seen.
+  // what event e does to the model; ready = every room seen has been rated
   function update(e, S, start, obs) {
     const q = queries[e], h = hist[e], nv = noiseVar(q.shown.length);
     const read = q.shown.filter((_, t) => q.read[t]), Q = read.map(idxOf);
@@ -197,7 +191,7 @@ export function createViz(panel, { queries, mapping }) {
     while (Sb.length <= e) { const t = Sb.length - 1; Sb.push(update(t, Sb[t], startOf(t), P.obs).S); }
     return Sb[e];
   }
-  // Everything the graphs need for the current screen.
+  // everything the graphs need for the current screen
   function state() {
     const e = view.qi, S0 = Sbefore(e), start = startOf(e);
     const u = view.phase === "before" ? { ready: false } : update(e, S0, start, P.obs);
@@ -292,7 +286,7 @@ export function createViz(panel, { queries, mapping }) {
     return rows;
   }
 
-  // Graph 1, grouped (22 Oct): one panel per number of options shared with the room on screen (4, 3, 2, 1, 0).
+  // graph 1: one panel per number of options shared with the room on screen (4, 3, 2, 1, 0)
   function drawAll(st) {
     const svg = $("vzAll"); svg.replaceChildren();
     const W = 560, H = 210, L = 32, R = 4, T = 22, Bt = 8, gap = 8, ref = focus(), ranges = ratings(view.qi, true, true, true);
@@ -366,7 +360,7 @@ export function createViz(panel, { queries, mapping }) {
     for (let f = 0; f < 4; f++) { box.append(lab(FEATURE_NAMES[FEATURES[f]])); rows.filter((r) => r.group === f).forEach((r) => box.append(mini(r))); }
   }
 
-  // Only for preference queries (two rooms, or a feature task), once you have rated the rooms you see.
+  // comparisons only (two rooms, or a feature task), once the seen rooms are rated
   function drawCompare(st) {
     const boxEl = $("vzCmpBox"), svg = $("vzCmp"); svg.replaceChildren();
     const q = queries[view.qi];

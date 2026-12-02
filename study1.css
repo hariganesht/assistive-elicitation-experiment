@@ -1,4 +1,4 @@
-/* Study 1 page. Plain experiment-page look (2 Nov): white page, system font, standard buttons. */
+/* study 1 page: white page, system font, standard buttons */
 :root{--ink:#222;--btn:#2e7d4f;--caps:13px;--muted:#5f6368;--line:#d0d3d6;--paper:#fff;--accent:#2f6db5;--accent-dark:#245a96;--ref:#d38a1e}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:var(--ink)}
@@ -23,7 +23,7 @@ p{margin-bottom:12px}
 .button:hover{background:#246340}
 .button:disabled{background:#9a9a9a;cursor:not-allowed}
 
-/* Pictures are drawn at 16:9; this crop trims the empty strips above the ceiling and below the floor (17 Nov). */
+/* pictures are 16:9; crop the empty strips above the ceiling and below the floor */
 .room-view{width:100%;aspect-ratio:2.2/1;background:#eee;overflow:hidden;margin:12px 0 18px;border-radius:4px}
 .room-view img,.room-view canvas{width:100%!important;height:100%!important;display:block;object-fit:cover;object-position:50% 27%}
 
@@ -39,8 +39,7 @@ textarea.comments{width:100%;min-height:110px;border:1px solid #999;padding:8px;
 .choices.pick{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .choices.pick label{display:inline-block;margin-right:20px}
 
-/* Range slider: lowest and highest on one -50..+50 line. Press and drag sets the range; the handles appear only
-   once the participant has pressed, so there is no starting position to anchor on. */
+/* range slider: lowest and highest on one -50..+50 line; handles appear only after the first press (no anchor) */
 .range{margin:28px 0 14px}
 .range .track{margin-top:14px}
 .question,.range .question{font-weight:bold;margin-bottom:2px}
@@ -67,7 +66,7 @@ textarea.comments{width:100%;min-height:110px;border:1px solid #999;padding:8px;
 .range .prev-text{color:#21796e;text-align:center}
 .range .ref-text{color:#9a6312;text-align:center}
 
-/* Several rooms side by side. */
+/* several rooms side by side */
 .row-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
 .row-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .row-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -75,17 +74,17 @@ textarea.comments{width:100%;min-height:110px;border:1px solid #999;padding:8px;
 .row-grid table.description{}
 .row-grid .option-name{}
 .cell + .cell{margin-top:0}
-/* The room seen earlier, kept on the left (29 Oct). */
+/* the room seen earlier, kept on the left */
 .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:56px;align-items:stretch}
 .two-col > *{display:flex;flex-direction:column}
 .two-col > :not(.kept) > .range:last-child{margin-top:auto;margin-bottom:0}
 .two-col > .kept{padding-right:10px}
 .two-col .cell{padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}
 .two-col .question-once + .cell{border-top:none;margin-top:0;padding-top:0}
-/* Feature tasks, step 3: the room on top, the three options below. */
+/* feature tasks, step 3: room on top, three options below */
 .original-top{width:min(560px,100%);margin:0 auto 10px}
 .original-top table.description{}
-/* Reminder of all sixteen options. */
+/* reminder of all sixteen options */
 .reminder{display:grid;gap:10px}
 .reminder-row{display:grid;grid-template-columns:110px repeat(4,minmax(0,1fr));gap:12px;align-items:start}
 .reminder-name{font-weight:bold;padding-top:30px}
@@ -100,10 +99,10 @@ textarea.comments{width:100%;min-height:110px;border:1px solid #999;padding:8px;
   .range .scale{height:70px}.range .scale span.first,.range .scale span.last{white-space:normal;width:90px}
   .range .track,.range .scale{margin-left:45px;margin-right:45px}
 }
-/* Narrow sliders (several rooms side by side): ends and neutral only, so labels don't collide. */
+/* narrow sliders: only ends and neutral labelled, so labels don't collide */
 .row-grid .range .scale span:nth-child(2),.row-grid .range .scale span:nth-child(4){display:none}
 
-/* ?viz=1: the task on the left, the graphs of your answers on the right. */
+/* ?viz=1: task on the left, graphs on the right */
 :root{--vz-belief:#2a78d6;--vz-belief-soft:#2a78d626;--vz-truth:#eb6834;--vz-rank:#d9822b;--vz-cell:#ecebe6}
 body.viz main{width:min(1560px,100%)}
 body.viz .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
@@ -141,7 +140,7 @@ body.viz .range .scale span:nth-child(2),body.viz .range .scale span:nth-child(4
 .vz-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font:12px/1.4 Arial,Helvetica,sans-serif;padding:6px 8px;z-index:30;max-width:270px}
 @media(max-width:1000px){body.viz .layout{grid-template-columns:1fr}.viz-panel{position:static;max-height:none}}
 
-/* Pop-up introduction to each task (17 Nov). */
+/* pop-up between rounds */
 .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
 .modal{background:#fff;width:min(700px,100%);padding:28px 30px 22px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .modal h2{font-size:14px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#000;margin-bottom:16px}
@@ -152,16 +151,15 @@ input,button,select,textarea{font-family:Arial,Helvetica,sans-serif}
 
 .modal ol.steps{margin:0 0 12px;padding-left:22px}
 .modal ol.steps li{margin-bottom:8px}
-/* No lone words on a new line (17 Nov). */
+/* no lone words on a new line */
 p,li,.subtitle,.question,.readout,.prev-text,.ref-text,td{text-wrap:pretty}
 h1,h2,.room-label{text-wrap:balance}
 .two-col > * > table.description{align-self:flex-start}
-/* Narrower sliders in the two columns: the end labels go on two lines so they don't run into the next one. */
+/* narrower sliders in two columns: end labels on two lines */
 .two-col .range .scale,.row-grid .range .scale{height:70px}
 .two-col .range .scale span.first,.two-col .range .scale span.last,.row-grid .range .scale span.first,.row-grid .range .scale span.last{white-space:normal;width:90px}
 .two-col .range .track,.two-col .range .scale,.row-grid .range .track,.row-grid .range .scale{margin-left:45px;margin-right:45px}
-/* Side-by-side rooms (17 Nov): every description uses the same label width, and the sliders line up along the
-   bottom even when one description runs onto two lines. */
+/* side-by-side rooms: same label width, sliders line up along the bottom */
 table.description th{width:122px}
 .row-grid{align-items:stretch}
 .row-grid > .cell{display:flex;flex-direction:column}
@@ -172,7 +170,7 @@ ol.steps{margin:0 0 14px;padding-left:22px}
 ol.steps li{margin-bottom:10px}
 .choices{margin-bottom:24px}
 .choices .question{margin-bottom:8px}
-/* Welcome title and numbered points (17 Nov). */
+/* welcome title and numbered points */
 .page-title{font-size:14px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#000;margin-bottom:22px}
 ol.points{list-style:none;counter-reset:pt;margin:6px 0 16px;padding:0}
 ol.points > li{counter-increment:pt;position:relative;padding:0 0 0 40px;margin-bottom:16px}
@@ -187,13 +185,13 @@ ol.points > li::before{content:counter(pt);position:absolute;left:0;top:-1px;wid
 .point-example .range .scale span:nth-child(2),.point-example .range .scale span:nth-child(4),.point-example .readout{display:none}
 .point-example .range .scale{height:46px}
 
-/* Every page sits a little lower, nearer the middle of the screen (20 Nov). */
+/* every page sits a little lower, nearer the middle */
 .card:not(.welcome){margin-top:max(0px,calc(14vh - 50px))}
 
-/* Welcome page, centred on the screen (20 Nov). */
+/* welcome page, centred */
 .card.welcome{width:min(680px,100%);margin-top:max(40px,calc(38vh - 220px));margin-right:120px}
 
-/* Tutorial pages laid out like the Block Words tutorial (20 Nov). */
+/* tutorial pages: title left, example middle, explanation right */
 .tut{display:grid;grid-template-columns:190px minmax(0,780px);gap:44px;align-items:start;justify-content:center;margin-top:16px}
 .tut-title{font-size:23px;line-height:1.25;font-weight:bold;padding-top:4px}
 .tut-title .tut-step{font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:6px}
@@ -205,32 +203,31 @@ ol.points > li::before{content:counter(pt);position:absolute;left:0;top:-1px;wid
 @media(max-width:1000px){.tut{grid-template-columns:1fr;gap:16px}.tut-side{order:-1}}
 .tip{}
 
-/* 25 Nov (Zhi-Xuan, Duy) */
-/* Wider pages on wide screens, so rows of three scales aren't squeezed. */
+/* wider pages on wide screens, so rows of three scales fit */
 main{width:min(1400px,100%)}
-/* The tutorial's options: 2x2, larger pictures. */
+/* tutorial options: 2x2, larger pictures */
 .row-grid.two.options{gap:14px 22px}
 .row-grid.two.options .room-view{margin:4px 0 6px}
-/* An earlier rating shown as a band on a scale that can't be changed. */
+/* earlier rating as a band on a fixed scale */
 .range.static{pointer-events:none;margin:12px 0 0}
 .range.static .readout{display:none}
 .range.static .ref{top:13px;height:10px;border-radius:5px;opacity:1}
 .range.static .ref-text{margin-top:2px}
 .kept table.description{margin-top:2px}
-/* The slider explained in short points (tutorial). */
+/* slider explained in short points (tutorial) */
 ul.how{margin:6px 0 4px;padding-left:20px}
 ul.how li{margin-bottom:4px}
-/* Demographics. */
+/* demographics */
 input.age{width:90px;font:inherit;padding:4px 6px;margin-right:18px}
 input.self{font:inherit;padding:2px 6px;width:200px}
 label.inline{display:inline}
 .fav-title{margin-top:28px}
-/* Task pages: less space above, and pictures capped, so most screens fit without scrolling. */
+/* task pages: less space above, pictures capped, so screens fit without scrolling */
 .card.wide:not(:has(.tut)){margin-top:max(0px,calc(8vh - 40px))}
 .row-grid.two:not(.options) .room-view{max-width:560px}
 .original-top{width:min(460px,100%)}
 .row-grid.three .room-view{max-width:380px;margin-left:auto;margin-right:auto}
-/* 26 Nov: option questions with the picture beside the answers, so the page fits without scrolling. */
+/* option questions: picture beside the answers, no scrolling */
 .pic-answers{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:24px;align-items:center}
 .pic-answers .room-view{margin:0}
 .tut-center .choices .room-view{max-width:320px}
@@ -238,12 +235,11 @@ label.inline{display:inline}
 @media(max-width:600px){.pic-answers{grid-template-columns:1fr}}
 .task-intro .tut-title .tut-section{white-space:normal}
 .tut{grid-template-columns:240px minmax(0,780px)}
-/* 2 Dec: scales side by side line up. The text under each scale sits in a block of the same height, and the
-   initial room's fixed scale sits at the bottom of its column like the others. */
+/* side-by-side scales line up: same-height block under each scale, fixed scale at the bottom of its column */
 .two-col .range .below,.row-grid .range .below{min-height:4.4em}
 .two-col > .kept > .range.static,.row-grid > .cell > .range.static{margin-top:auto}
 .range.static .below{display:flex;flex-direction:column;justify-content:flex-start}
-/* 2 Dec: option pictures in the feature task at full column width. */
+/* feature task option pictures at full column width */
 .row-grid.three .room-view{max-width:none}
 .range .below{display:flow-root}
 .range.static{margin-bottom:14px}

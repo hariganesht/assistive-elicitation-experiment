@@ -1,68 +1,48 @@
-// Study 1: what do people learn about their own preferences from seeing rooms?
-// Design as of 2 Nov 2026 (changes from the 22 Oct and 29 Oct meetings).
+// study 1 task page: what people learn about their own taste from seeing rooms
 //
-// Flow:  welcome -> instructions -> comprehension check -> slider practice
-//        -> the options, one screen per feature (4 options each) -> a short check on the options
-//        -> three blocks, in a random order (one kind of task per block):
-//             single rooms   rate from text -> see the room, rate again -> rate 4 similar rooms from text
-//                            (sharing 3, 2 and 0 options with it), with the room seen kept on screen
-//             comparisons    see a room, rate it -> read 1 or 2 other rooms, rate them (the first room on screen)
-//                            -> see them all, including the first room again, rate them again
-//             feature tasks  (a reminder of all the options first; 4 tasks, one per feature, 25 Nov)
-//                            see a room, rate it -> read 3 versions that change one feature, rate them
-//                            -> the room again, with each of the three options shown on its own; rate the
-//                               versions again (your rating of the room is marked on each scale); pick the best
-//        -> a short demographics survey -> save -> thank you
-// 25 Nov (Zhi-Xuan, Duy): 4 feature tasks; options in a 2x2 grid in the tutorial; in task 1 the initial room keeps
-// its description and shows its rating as a band on a scale; the feature task's two screens share one layout, with
-// the initial room's rating on every scale; demographics at the end; living-room framing; a night-time window.
-// 29 Oct meeting: keep the room already seen on screen, so people know where they are and what they said;
-// show each option on its own (in the same place, everything else taken away) so the change is easy to picture;
-// remind people of the options before the feature tasks; question above the scale, instructions below it;
-// URL options to jump to a block; save the data to a server.
+// flow: welcome -> slider tutorial -> options tutorial + quiz -> three tasks -> save -> thank you
+//   task 1 (single rooms)  read a room, rate -> see it, rate again -> rate 3 similar rooms from text
+//   task 2 (comparisons)   see a room, rate -> read 1 or 2 other rooms, rate -> see them all with the first room, rate again
+//   task 3 (features)      see a room, rate -> read 3 versions with one feature changed, rate
+//                          -> see the 3 options on their own with the first room, rate the versions again
 //
-// Ratings are ranges on a -50 (strongly dislike) to +50 (strongly like) scale. When a room is rated again,
-// the earlier answer is shown faintly.
+// ratings are ranges on a -50 (strongly dislike) to +50 (strongly like) scale
+// when a room is rated again, the earlier answer is shown faintly
 //
-// URL options:
-//   ?block=feature        run only these blocks, in this order, without the introduction
-//                         (e.g. ?block=preference,single; add &full=1 to keep the introduction)
-//   ?tasks=2              tasks per block (for testing)
-//   ?wording=90           ask for a range people are "90% sure" about, instead of "lowest and highest"
+// url options
+//   ?block=feature        run only these blocks, in this order, without the intro (&full=1 keeps the intro)
+//   ?tasks=2              tasks per block
+//   ?wording=90           ask for a range people are "90% sure" about
 //   ?debug=1              short version (one task per block, no waiting)
-//   ?viz=1                split screen: the task on the left; on the right, the model follows your answers
-//                         (starts at the first block; add &full=1 to include the introduction)
-//   ?seed=123             fixes the randomisation
-//   ?PROLIFIC_PID=... or ?pid=...   the participant's ID (otherwise a random one is made)
+//   ?viz=1                split screen: task on the left, the model's graphs on the right
+//   ?seed=123             fixed randomisation
+//   ?PROLIFIC_PID=... or ?pid=...   participant id (otherwise a random one)
 import { FEATURES, LEVELS, DESCRIPTIONS, FEATURE_NAMES, ROOM_SETTINGS, roomPicture } from "./room.js?v=7";
 
 // ---------------------------------------------------------------- settings
 const CONFIG = {
-  // Saving. dataPipeId: the experiment ID from pipe.jspsych.org (DataPipe saves each participant's file to an
-  // OSF project). saveUrl: any other address that accepts the data as JSON (POST). With neither, or if saving
-  // fails, people are asked to download their answers.
+  // saving: dataPipeId = experiment id from pipe.jspsych.org (saves each file to osf)
+  // saveUrl = any other address that takes the data as json
   dataPipeId: "",
   saveUrl: "",
-  completionUrl: "",       // not used for now (25 Nov: no link back at the end)
-  minFeatureViewMs: 5000,  // each options screen must be looked at for at least this long
-  minRoomViewMs: 3000,     // each screen with room pictures must be looked at for at least this long
-  // Tasks per block. To be fixed after the pilot (22 Oct). At most 4 single, 4 comparison, 8 feature.
-  // 25 Nov (Zhi-Xuan): 4-4-4. With 4 feature tasks each feature is changed once (one of two balanced sets of rooms).
+  completionUrl: "",       // not used
+  minFeatureViewMs: 5000,  // min time on each options screen
+  minRoomViewMs: 3000,     // min time on each screen with room pictures
+  // tasks per block (max 4 single, 4 comparison, 8 feature)
+  // with 4 feature tasks each feature is changed once (one of two balanced room sets)
   counts: { single: 4, preference: 4, feature: 4 },
-  prefAlternatives: [1, 1, 2, 2],  // other rooms per comparison task: 1 = two rooms in all, 2 = three rooms
-  featureStep3: "options",         // "options": the original room and each of the three options on its own;
-                                   // "rooms": the original room and the three changed rooms in full
-  similarRooms: [3, 2, 0],         // after a single room, similar rooms sharing these numbers of options with it.
-                                   // (29 Oct: fewer, so as not to tire people; [3, 2, 1, 0] for all four;
-                                   // [3, 3, 3] for three rooms with one feature changed each, tried 25 Nov)
-  featurePick: false,              // feature tasks end with "which do you like best?" (dropped 2 Nov)
-  featureReminder: true,           // show all the options again before the feature tasks (29 Oct)
-  blockOrder: "single,preference,feature",   // fixed order (17 Nov); "random" shuffles the blocks per participant
+  prefAlternatives: [1, 1, 2, 2],  // other rooms per comparison: 1 or 2
+  featureStep3: "options",         // "options": first room + each option on its own;
+                                   // "rooms": first room + the three changed rooms in full
+  similarRooms: [3, 2, 0],         // similar rooms after a single room: number of options shared with it
+  featurePick: false,              // end feature tasks with "which do you like best?"
+  featureReminder: true,           // show all options again before the feature tasks
+  blockOrder: "single,preference,feature",   // or "random" to shuffle the blocks per participant
   optionCheck: true,               // after the options screens, name one option per feature
-  demographics: false,             // a short survey at the end: age, gender, ethnicity (25 Nov; off for now, 2 Dec)
-  rangeWording: "range",           // "range": lowest and highest you could end up giving; "90": 90% sure
-  roomWindow: true,                // a window in the complete rooms (off 2-17 Nov; back on 17 Nov)
-  roomExposure: 0.9,               // brightness of the rooms (29 Oct: too bright at 1)
+  demographics: false,             // survey at the end: age, gender, ethnicity
+  rangeWording: "range",           // "range": lowest and highest; "90": 90% sure
+  roomWindow: true,                // window in the complete rooms
+  roomExposure: 0.9,               // room brightness
 };
 
 // ---------------------------------------------------------------- participant and randomisation
@@ -75,7 +55,7 @@ if (params.get("wording")) CONFIG.rangeWording = params.get("wording");
 ROOM_SETTINGS.window = CONFIG.roomWindow;
 ROOM_SETTINGS.exposure = CONFIG.roomExposure;
 
-// Questions (17 Nov): "think you would like" only for rooms people read about; "like" for rooms they see.
+// question wording: "think you would like" for rooms read about, "like" for rooms seen
 const QUESTION = "How much do you think you would like this room?";
 const Q = {
   read: QUESTION,
@@ -88,7 +68,7 @@ const Q = {
 const HINT = CONFIG.rangeWording === "90"
   ? "Give a range you are 90% sure your rating would fall in."
   : "Give the lowest and highest rating you think you could end up giving it.";
-// Shown under the slider until it is used (17 Nov: moved below the slider).
+// shown under the slider until it is used
 const HOW_TO = "To set your range, press on the line and drag the slider.";
 const SCALE = [[-50, "Strongly dislike"], [-25, "Dislike"], [0, "Neutral"], [25, "Like"], [50, "Strongly like"]];
 
@@ -101,23 +81,21 @@ function newId() {
   return "p-" + Date.now().toString(36) + "-" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Rooms are written as option labels 1-4 for (furniture, lighting, wall, decor). Which real option
-// is "1", "2", ... is shuffled for each participant below.
-// Each set of 4 rooms uses every option once. No room (first room, similar room, alternative or version) appears
-// in more than one task, so nothing is rated again in a different task (29 Oct).
-const SINGLE_ROOMS = ["1234", "2311", "4122", "3443"];   // 2 Nov: chosen so that no room appears in two tasks
+// rooms are option labels 1-4 for (furniture, lighting, wall, decor)
+// which real option is 1, 2, ... is shuffled per participant below
+// each set of 4 rooms uses every option once; no room appears in more than one task
+const SINGLE_ROOMS = ["1234", "2311", "4122", "3443"];
 const PREF_ROOMS = ["4232", "3313", "1141", "2424"];
 const FEATURE_ROOMS = ["1223", "2431", "3312", "4144", "1442", "2214", "3133", "4321"];   // each option twice
-// The first four and the last four are each a balanced set: every option once, and the k-th room changes feature k.
-// With 4 feature tasks, one set is chosen at random per participant (25 Nov).
+// first four and last four are each a balanced set (every option once, k-th room changes feature k)
+// one set is picked at random per participant
 
-// The room `code` moved on by `step` options in the features `feats` (0-based). Same as shift() in Julia.
+// move the room `code` on by `step` options in the features `feats` (0-based)
 function change(code, feats, step) { return code.split("").map((d, f) => (feats.includes(f) ? String(((Number(d) - 1 + step) % 4) + 1) : d)).join(""); }
 const shared = (a, b) => [...a].filter((d, i) => d === b[i]).length;
 
-// Tasks in design order. t is 0-based.
-// One-feature neighbours: the k-th changes feature f + k, by NEIGHBOUR_STEP[t] options (steps chosen so that no
-// neighbour is a room used in another task). Across the 4 single rooms each feature is changed 3 times.
+// tasks in design order, t is 0-based
+// neighbours: the k-th changes feature f + k by NEIGHBOUR_STEP[t] options (no neighbour is used in another task)
 const NEIGHBOUR_STEP = [1, 1, 1, 2];
 function singleQuery(code, t) {
   const f = t % 4, g = (k) => (f + k) % 4;
@@ -128,7 +106,7 @@ function singleQuery(code, t) {
   const all = [change(code, [f], 1), change(code, [g(1), g(2)], 2), change(code, [f, g(1), g(2)], 3), change(code, [0, 1, 2, 3], 2)];
   return { kind: "single", design: t + 1, shown: [code], neighbours: all.filter((n) => CONFIG.similarRooms.includes(shared(n, code))) };
 }
-// A comparison: the original room, then 1 or 2 other rooms, each sharing 2 options with it.
+// comparison: the first room, then 1 or 2 other rooms, each sharing 2 options with it
 function prefQuery(code, t) {
   const f = t % 4, g = (k) => (f + k) % 4, k = CONFIG.prefAlternatives[t % CONFIG.prefAlternatives.length];
   const alternatives = [change(code, [f, g(1)], 1), change(code, [g(2), g(3)], 1)].slice(0, k);
@@ -143,7 +121,7 @@ function featureQuery(code, t) {
 const mapping = Object.fromEntries(FEATURES.map((f) => [f, shuffle(LEVELS[f])]));
 const roomOptions = (code) => Object.fromEntries(FEATURES.map((f, i) => [f, mapping[f][Number(code[i]) - 1]]));
 
-// Blocks: one kind of task each, tasks in a random order within the block, blocks in a random order.
+// blocks: one kind of task each, tasks shuffled within a block
 const BLOCK_KINDS = ["single", "preference", "feature"];
 const featureSet = random() < 0.5 ? 0 : 1;
 function makeBlocks() {
@@ -160,9 +138,9 @@ function makeBlocks() {
 }
 const blocks = makeBlocks();
 
-// The same sequence as "events" (what is on screen, what gives a new impression), for the graphs and the model
-// code. A comparison or a feature task is two events: the first room on its own, then the rest of the task,
-// where the first room is on screen again but is not a new impression (read = false).
+// the same sequence as "events" (what is on screen), for the graphs and the model code
+// comparison and feature tasks are two events: the first room alone, then the rest
+// (the first room is on screen again there but is not a new impression: read = false)
 const EVENTS = blocks.flatMap((b) => b.tasks.flatMap((q) => {
   if (q.kind === "single") return [{ kind: "single", block: b.kind, shown: q.shown, read: [true], neighbours: q.neighbours }];
   const first = q.shown[0], rest = q.shown.slice(1);
@@ -190,7 +168,7 @@ function el(tag, attrs = {}, ...children) {
   node.append(...children);
   return node;
 }
-// A new screen. `where` says where the person is in the study (shown at the top).
+// a new screen; `where` is shown at the top
 function newCard(where, { wide = false } = {}) {
   screenEl.replaceChildren();
   const card = el("div", { class: wide ? "card wide" : "card" });
@@ -198,7 +176,7 @@ function newCard(where, { wide = false } = {}) {
   screenEl.append(card); if (!VIZ) window.scrollTo(0, 0);
   return card;
 }
-function setProgress(x) { const f = document.querySelector("#progressFill"); if (f) f.style.width = `${Math.round(100 * x)}%`; }   // progress bar removed 17 Nov
+function setProgress(x) { const f = document.querySelector("#progressFill"); if (f) f.style.width = `${Math.round(100 * x)}%`; }
 function nextButton(card, { label = "Continue", minMs = 0, ready = () => true } = {}) {
   const error = el("div", { class: "error" });
   const button = el("button", { class: "button", text: label });
@@ -208,17 +186,17 @@ function nextButton(card, { label = "Continue", minMs = 0, ready = () => true } 
   return new Promise((resolve) => { button.onclick = () => { const p = ready(); if (p !== true) { error.textContent = p; return; } resolve(Math.round(performance.now() - shown)); }; });
 }
 
-// A picture of a complete room (options) or of one option on its own ({feature, option}).
+// picture of a complete room (options) or of one option alone ({feature, option})
 function picture(parent, what) {
   const v = el("div", { class: "room-view" }, el("img", { src: roomPicture(what), alt: "" }));
   parent.append(v); return v;
 }
 
 // ---------------------------------------------------------------- the range slider
-// One line from -50 to +50 with two handles, lowest and highest. Press on the line and drag to set the
-// range in one go; afterwards, pressing on the line moves the nearer handle, and the handles can be dragged.
-// prev() shows the person's earlier answer faintly; ref() marks another answer (e.g. their rating of the original
-// room) in a different colour. onChange(value) is called as the range changes.
+// one line from -50 to +50 with two handles (lowest, highest)
+// press and drag on the line to set the range; afterwards a press moves the nearer handle
+// prev() shows the earlier answer faintly; ref() marks another answer in a different colour
+// onChange(value) is called as the range changes
 const fmt = (v) => (v > 0 ? `+${v}` : `${v}`);
 const clampScale = (v) => Math.max(-50, Math.min(50, Math.round(v)));
 const pos = (v) => `${v + 50}%`;
@@ -248,7 +226,7 @@ function rangeSlider({ question = "", hint = "" } = {}, onChange) {
   const setRange = (p, q) => { lo.value = Math.min(p, q); hi.value = Math.max(p, q); touched = true; node.classList.remove("untouched"); changed(); };
   const valueAt = (x) => { const box = track.getBoundingClientRect(); return clampScale(-50 + (100 * (x - box.left)) / box.width); };
   track.addEventListener("pointerdown", (e) => {
-    if (e.target === lo || e.target === hi) return;               // dragging a handle: the browser does it
+    if (e.target === lo || e.target === hi) return;               // dragging a handle: the browser handles it
     e.preventDefault();
     const v = valueAt(e.clientX);
     if (!touched) anchor = v;
@@ -273,7 +251,7 @@ function rangeSlider({ question = "", hint = "" } = {}, onChange) {
     example(a, b) { setRange(a, b); node.classList.add("example"); readout.textContent = ""; },   // a fixed picture of a range
   };
 }
-// An earlier rating shown as a band on a scale that can't be changed (25 Nov, Zhi-Xuan: under the initial room).
+// an earlier rating as a band on a fixed scale
 function ratingScale(r, label) {
   const s = rangeSlider(); s.node.classList.add("static"); s.ref(r, label); return s.node;
 }
@@ -283,27 +261,27 @@ function describe(options, only = FEATURES) {
     el("tr", {}, el("th", { text: FEATURE_NAMES[f] }), el("td", { text: DESCRIPTIONS[options[f]] }))));
 }
 const LETTERS = ["A", "B", "C"];
-// A room given only in words, beside the rooms shown as pictures.
-function textRoom(options, only = FEATURES) { return describe(options, only); }   // plain text, no card (17 Nov)
-// One cell of a side-by-side row: a heading, then a picture or a text card, then (optionally) a slider.
+// a room given only in words
+function textRoom(options, only = FEATURES) { return describe(options, only); }
+// one cell of a side-by-side row: heading, picture or text, optional slider
 function roomCell(grid, label, body) { const cell = el("div", { class: "cell" }, el("div", { class: "room-label", text: label })); cell.append(body); grid.append(cell); return cell; }
 const rangeText = (v) => (v ? `${fmt(v.low)} to ${fmt(v.high)}` : "");
 
-// The latest answer for each room, shown faintly when the room is rated again.
+// latest answer for each room, shown faintly when rated again
 const lastAnswer = {};
 function slider(parent, room, { question = QUESTION, hint = HINT } = {}) {
   const s = rangeSlider({ question, hint }, (v) => viz?.live(room, v)); s.prev(lastAnswer[room]); parent.append(s.node); return s;
 }
-// The question once, above several rooms that each have their own scale.
+// the question once, above several rooms with their own scales
 function questionOnce(card, question) {
   card.append(el("div", { class: "question-once" }, el("div", { class: "question", text: question }), el("div", { class: "subtitle", text: HINT })));
 }
 const asRange = (v) => (v ? [v.low, v.high] : null);
 const remember = (room, v) => { if (v) lastAnswer[room] = v; return asRange(v); };
 
-// The room seen earlier in a task, kept on screen beside what comes next (29 Oct).
-// 25 Nov (Zhi-Xuan): the rating is shown as a band on a scale under the room, not on the new room's scale, so as
-// not to invite anchoring; text = true adds the room's description (task 1 only, where a similar room is read next).
+// the room seen earlier in a task, kept on screen
+// its rating is a band on its own scale (not on the new room's scale, to avoid anchoring)
+// text = true adds its description (task 1)
 function keptRoom(parent, code, label, { text = false } = {}) {
   const box = el("div", { class: "kept" }, el("div", { class: "room-label", text: label }));
   picture(box, roomOptions(code)); if (text) box.append(describe(roomOptions(code)));
@@ -312,15 +290,15 @@ function keptRoom(parent, code, label, { text = false } = {}) {
   parent.append(box); return box;
 }
 
-// ---------------------------------------------------------------- the graphs of your answers (viz mode only)
+// ---------------------------------------------------------------- graphs of your answers (viz mode only)
 let viz = null;
 let eventIndex = -1;
 const nextEvent = () => ++eventIndex;
 
 // ---------------------------------------------------------------- screens: introduction
 async function welcome() {
-  const card = newCard(); card.classList.add("welcome");   // centred on the page (20 Nov)
-  // 20 Nov (Zhi-Xuan): a more informative title and a short motivation; consent is handled on Prolific.
+  const card = newCard(); card.classList.add("welcome");   // centred on the page
+  // consent is handled on prolific
   card.append(lead("Welcome to our study on how people learn their own preferences!"),
     lead("In this study, we will show you descriptions and images of various rooms, and ask you to judge how much you like these rooms as more information about each room is provided. Please imagine each room as the living room of your own home. Remember: there are no right or wrong answers, we want your opinions."),
     lead("The rooms are not chosen based on your answers, so you may see features you don't like more than once."),
@@ -328,26 +306,23 @@ async function welcome() {
   await nextButton(card, { label: "Next" });
 }
 
-// Tutorial (17 Nov): numbered instructions, numbered questions, and the same header on every tutorial screen.
+// tutorial: same header on every tutorial screen
 const TUT_SLIDER = "Tutorial: Using the slider", TUT_FEATURES = "Tutorial: Room features";
 const lead = (text) => el("p", { class: "lead", text });
 const numbered = (items) => el("ol", { class: "steps" }, ...items.map((t) => el("li", { text: t })));
 
-// Numbered points (17 Nov): the first sentence in bold, the details below it in grey, and an optional picture.
+// numbered points: first sentence bold, details in grey, optional picture
 function points(items) {
   return el("ol", { class: "points" }, ...items.map(([main, detail, extra]) =>
     el("li", {}, el("div", { class: "point-main", text: main }), detail ? el("div", { class: "point-detail", text: detail }) : "", extra ?? "")));
 }
 
-// Tutorial: Using the Slider (20 Nov, Zhi-Xuan): practice with the interface on a kitchen, whose four features
-// lie outside the study's rooms, before the quiz.
+// slider tutorial uses a kitchen, whose features aren't in the study's rooms
 const KITCHEN = [["Cabinets", "red cabinets"], ["Island", "a white marble island with three bar stools"],
   ["Floor", "wooden floorboards"], ["Range hood", "a copper hood above the stove"]];
 const exampleTable = (rows) => el("table", { class: "description" }, ...rows.map(([k, v]) => el("tr", {}, el("th", { text: k }), el("td", { text: v }))));
-// Tutorial pages (20 Nov), laid out like the Block Words tutorial: "Tutorial" on the left, the example in the
-// middle with the Next button under it, and the explanation on the right in short paragraphs.
-// What the slider means, in short points (2 Dec: Duy's wording). Used on the slider tutorial and when a quiz
-// answer is wrong.
+// tutorial page layout: "Tutorial" on the left, example in the middle with Next under it, explanation on the right
+// what the slider means, as short points (slider tutorial and after a wrong quiz answer)
 function sliderPoints() {
   return el("ul", { class: "how" },
     el("li", { text: "Please rate how much you like it using this range slider." }),
@@ -356,33 +331,30 @@ function sliderPoints() {
     el("li", { text: "If you are completely certain of one rating, mark a single point." }));
 }
 function tutCard(step, head = "Tutorial:") {
-  // "Tutorial" on the left, the example on the right (20 Nov: no boxes, no separate instructions column; the
-  // tutorial's own advice is written into the example in colour).
+  // "Tutorial" on the left, the example on the right
   const card = newCard(null, { wide: true });
   const center = el("div", { class: "tut-center" });
   card.append(el("div", { class: "tut" }, el("div", { class: "tut-title" }, el("div", { text: head }), el("div", { class: "tut-section", text: step })), center));
   return { center, col: center };
 }
-// Adds tutorial advice, in colour, after the slider's subtitle.
+// tutorial advice, in colour, after the slider's subtitle
 function tip(slider, html) { const sub = slider.node.querySelector(".subtitle"); sub.append(" ", el("span", { class: "tip", html })); }
 
-async function instructions() {}   // the explanation is now on the example pages themselves (20 Nov)
+async function instructions() {}   // explanation is on the example pages
 
-// Practice with the interface only (20 Nov): two steps. The middle column looks exactly like the task; the right
-// column says only how the slider works, without repeating the task's own wording.
+// slider practice, two steps: middle column looks like the task, right column explains the slider
 async function practice() {
-  // Step 1: a description only.
+  // step 1: description only
   let t = tutCard("Using the slider");
   t.center.append(lead("Read the given description of a kitchen, and try to picture what it might look like."), exampleTable(KITCHEN));
-  // 25 Nov (Duy): say plainly what the scale and the two ends of the range mean, in short points; 26 Nov: under
-  // the question, in place of the subtitle.
+  // what the scale and the ends of the range mean, under the question
   const how = sliderPoints();
   const s1 = rangeSlider({ question: "How much do you think you would like this kitchen?" });
   s1.node.querySelector(".question").after(how);
   t.center.append(s1.node);
   const ms1 = await nextButton(t.col, { ready: answered(s1) });
   const first = s1.value();
-  // Step 2: the kitchen itself; the earlier answer is on the slider.
+  // step 2: the kitchen picture, earlier answer on the slider
   t = tutCard("Using the slider");
   t.center.append(lead("You will now see a picture of the kitchen below."));
   picture(t.center, { scene: "kitchen" });
@@ -394,13 +366,13 @@ async function practice() {
   data.practice = { first: { ...first, ms: ms1 }, second: { ...s2.value(), ms: ms2 } };
 }
 
-// Numbered multiple-choice questions on one screen. items: [{ q, a: [answers], right, picture? }].
+// multiple-choice questions on one screen. items: [{ q, a: [answers], right, picture? }]
 function questionsCard(card, items) {
   const groups = items.map((item, i) => {
     const box = el("div", { class: "choices" }, el("p", { class: "question", text: `${i + 1}. ${item.q}` }));
     const answers = el("div", { class: "answers" });
     item.a.forEach((txt, j) => answers.append(el("label", {}, el("input", { type: "radio", name: `q${i}`, value: String(j) }), ` ${txt}`)));
-    if (item.picture) { const row = el("div", { class: "pic-answers" }); picture(row, item.picture); row.append(answers); box.append(row); }   // 26 Nov: side by side, no scrolling
+    if (item.picture) { const row = el("div", { class: "pic-answers" }); picture(row, item.picture); row.append(answers); box.append(row); }   // picture beside the answers, no scrolling
     else box.append(answers);
     return box;
   });
@@ -449,15 +421,14 @@ async function features() {
     const card = tutCard("Room features").center;
     card.append(lead(`The four options for the ${FEATURE_NAMES[f].toLowerCase()} are shown below. The words accompanying each picture will be used to describe options in the study.`));
     const order = shuffle(LEVELS[f]);
-    optionGrid(card, f, order, "row-grid two options");   // 2x2, larger pictures (25 Nov, Zhi-Xuan)
+    optionGrid(card, f, order, "row-grid two options");   // 2x2, larger pictures
     const ms = await nextButton(card, { minMs: CONFIG.minFeatureViewMs });
     data.features.push({ feature: f, order, ms }); backup();
   }
 }
 
-// A short check that the options were looked at (17 Nov): two numbered questions on one screen, each on a randomly
-// chosen feature (two different features) and option. After a wrong answer people see the four options of the
-// feature(s) they got wrong, then answer two new questions on the same features, until both are right.
+// check that the options were looked at: two questions, each on a random feature and option
+// after a wrong answer: show that feature's options, then two new questions, until both are right
 async function optionCheck() {
   const feats = shuffle(FEATURES).slice(0, 2);
   const asked = Object.fromEntries(feats.map((f) => [f, []]));
@@ -490,7 +461,7 @@ async function optionCheck() {
   }
 }
 
-// All sixteen options again, one row per feature (before the feature tasks; 29 Oct).
+// all sixteen options again, one row per feature (before the feature tasks)
 async function reminder(where) {
   const card = newCard(where, { wide: true });
   card.append(el("p", { class: "lead", text: "All the options for room configurations are shown below once again as a refresher." }),
@@ -509,9 +480,8 @@ async function reminder(where) {
 }
 
 // ---------------------------------------------------------------- recording
-// One record per rated room per event, in the layout the model code reads (fit6.py).
-// Roles: "shown" (a new impression on this screen), "original" (the first room of a comparison or feature task,
-// on screen again), "neighbour" (rated from text after a single room).
+// one record per rated room per event, in the layout the model code reads
+// roles: "shown" (new impression), "original" (first room, on screen again), "neighbour" (rated from text after a single room)
 function record(ev, kind, rows, picked, onScreen) {
   const block = EVENTS[ev]?.block ?? kind;
   for (const r of rows) data.records.push({ event: ev + 1, block, kind, room: r.room, role: r.role, read: r.read, onScreen, before: r.before, after: r.after, picked });
@@ -519,7 +489,7 @@ function record(ev, kind, rows, picked, onScreen) {
 }
 
 // ---------------------------------------------------------------- the three kinds of task
-// After a single room: similar rooms from text, with the room seen kept on screen beside them (29 Oct).
+// after a single room: similar rooms from text, with the seen room on screen
 async function rateNeighbours(q, where, ev, rows) {
   const order = shuffle(q.neighbours);
   for (const [i, n] of order.entries()) {
@@ -537,7 +507,7 @@ async function rateNeighbours(q, where, ev, rows) {
   }
 }
 
-// The first room of a comparison or feature task: seen as a picture, rated once.
+// first room of a comparison or feature task: seen, rated once
 async function firstRoom(code, where) {
   const options = roomOptions(code), ev = nextEvent();
   viz?.goTo(ev, "see");
@@ -564,7 +534,7 @@ async function singleRoom(q, where) {
   viz?.goTo(ev, "see");
   card = newCard(where);
   card.append(el("p", { class: "lead", text: "Please see the room shown below." }));
-  picture(card, options);   // picture only, no description (17 Nov)
+  picture(card, options);   // picture only
   s = slider(card, code, { question: Q.seen });
   const msAfter = await nextButton(card, { minMs: CONFIG.minRoomViewMs, ready: answered(s) });
   const rows = [{ room: code, role: "shown", shared: 4, read: true, before, after: remember(code, s.value()), msBefore, msAfter }];
@@ -577,18 +547,17 @@ async function preferenceTask(q, where) {
   const origOpts = roomOptions(orig), altOpts = alts.map(roomOptions);
   const label = (i) => (k === 1 ? "New room" : `New room ${LETTERS[i]}`);
 
-  // 1. One room, as a picture.
+  // 1. one room, as a picture
   const first = await firstRoom(orig, where);
 
-  // 2. The other room(s), as text only, all at once, with the first room kept on screen.
+  // 2. the other room(s) as text, with the first room on screen
   const ev = nextEvent(); viz?.goTo(ev, "before");
   let card = newCard(where, { wide: true });
   card.append(el("p", { class: "lead", text: k === 1
       ? "Please read the description of the new room given below on the right. You will be shown this room afterwards."
       : "Please read the descriptions of the two new rooms given below on the right. You will be shown these rooms afterwards." }),
     el("p", { class: "lead", text: "The initial room is shown on the left." }));
-  // The initial room as a picture and each new room as a text card of the same size, side by side (17 Nov),
-  // so the page fits on one screen without scrolling.
+  // first room as a picture, each new room as a text card of the same size, side by side (fits without scrolling)
   questionOnce(card, k === 1 ? Q.read : Q.readMany);
   const row = el("div", { class: `row-grid ${k === 1 ? "two" : "three"}` }); card.append(row);
   keptRoom(row, orig, "Initial room").classList.add("cell");
@@ -596,7 +565,7 @@ async function preferenceTask(q, where) {
   const msBefore = await nextButton(card, { ready: answered(...sliders), label: k === 1 ? "See it" : "See them" });
   const before = sliders.map((s, i) => remember(alts[i], s.value()));
 
-  // 3. All of them as pictures, the first room included; every room rated again.
+  // 3. all as pictures, first room included; every room rated again
   viz?.goTo(ev, "see");
   card = newCard(where, { wide: true });
   card.append(el("p", { class: "lead", text: `Please see all the rooms shown below, including the initial room.` }));
@@ -604,7 +573,7 @@ async function preferenceTask(q, where) {
   const grid = el("div", { class: `row-grid ${k === 1 ? "two" : "three"}` }); card.append(grid);
   const cellFor = (code, opts, name) => {
     const cell = el("div", { class: "cell" }, el("div", { class: "room-label", text: name }));
-    picture(cell, opts); if (code !== orig) cell.append(describe(opts));   // the initial room: picture only (17 Nov)
+    picture(cell, opts); if (code !== orig) cell.append(describe(opts));   // first room: picture only
     grid.append(cell); return slider(cell, code, { question: "", hint: "" });
   };
   const sOrig = cellFor(orig, origOpts, "Initial room");
@@ -616,7 +585,7 @@ async function preferenceTask(q, where) {
   record(ev, "preference", rows, rows[mids.indexOf(Math.max(...mids))].room, k + 1);   // picked: the one rated highest
 }
 
-// The initial room of a feature task, above the versions (picture only; 17 Nov).
+// first room of a feature task, above the versions (picture only)
 function initialTop(card, opts, rating) {
   const top = el("div", { class: "original-top" }, el("div", { class: "room-label", text: "Initial room" }));
   picture(top, opts);
@@ -629,15 +598,14 @@ async function featureRooms(q, where) {
   const base = q.base, baseOpts = roomOptions(base);
   const versions = shuffle(q.variants), vOpts = versions.map(roomOptions);
 
-  // 1. One room, as a picture.
+  // 1. one room, as a picture
   await firstRoom(base, where);
   const baseRating = lastAnswer[base];
 
-  // 2. Three versions with a different option for one feature, as text, with the room kept on screen.
+  // 2. three versions with one feature changed, as text, with the room on screen
   const ev = nextEvent(); viz?.goTo(ev, "before");
   let card = newCard(where, { wide: true });
-  // 25 Nov (Zhi-Xuan): the same layout as the next screen: the initial room on top, the three versions in a row
-  // below it, and the initial room's rating marked on each version's scale.
+  // same layout as the next screen: first room on top, versions in a row below, its rating on each version's scale
   card.append(el("p", { class: "lead", text: `Please see the initial room shown below, and read the descriptions of the three versions below it.` }));
   initialTop(card, baseOpts, baseRating);
   card.append(el("p", { text: `Each version is the initial room with different ${fname}; everything else stays exactly the same.` }));
@@ -650,9 +618,9 @@ async function featureRooms(q, where) {
   const msBefore = await nextButton(card, { ready: answered(...sliders), label: "See them" });
   const before = sliders.map((s, i) => remember(versions[i], s.value()));
 
-  // 3. The original room again, large, and below it each of the three options on its own (29 Oct), or with
-  //    featureStep3 = "rooms" the three changed rooms in full. The versions are rated again, with the rating of
-  //    the original marked on each scale; then, optionally, the best of the four is picked.
+  // 3. the first room again, large, with each option on its own below
+  //    (featureStep3 = "rooms": the three changed rooms in full)
+  //    versions rated again, first room's rating marked on each scale; optionally pick the best
   viz?.goTo(ev, "see");
   const asOptions = CONFIG.featureStep3 === "options";
   card = newCard(where, { wide: true });
@@ -686,7 +654,7 @@ async function featureRooms(q, where) {
   record(ev, "feature", rows, best, 4);
 }
 
-// Introductions to the three blocks (17 Nov wording). n: number of iterations in the block.
+// intros to the three blocks; n = number of rounds
 const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 const total = (n) => `In total, there ${n === 1 ? "is one round" : `are ${NUM[n] ?? n} rounds`} in this task.`;
 const STEPS_N = ["", "one step", "two steps", "three steps"];
@@ -707,17 +675,16 @@ const BLOCK_INTRO = {
       "You will be shown each new option on its own, together with the original room, and asked to rate the versions again."],
       total(n)] },
 };
-// The introduction to each task (26 Nov): a page laid out like the tutorial ("Task 1:" and its name on the left),
-// instead of a pop-up. Same text as the pop-up had.
+// intro page for each task, laid out like the tutorial ("Task 1:" and its name on the left)
 async function taskIntro(head, title, paragraphs) {
   const t = tutCard(title, head);
-  t.center.parentElement.classList.add("task-intro");   // long task names wrap onto a second line
+  t.center.parentElement.classList.add("task-intro");   // long task names wrap
   t.center.append(...paragraphs.map((x, k) => Array.isArray(x)
     ? el("ol", { class: "steps" }, ...x.map((y) => el("li", { text: y })))
     : lead(x === STEPS ? STEPS.replace("STEPS", STEPS_N[paragraphs[k + 1].length]) : x)));
   await nextButton(t.col, { label: "Start" });
 }
-// A pop-up over the page (17 Nov): now only between iterations.
+// pop-up over the page (between rounds)
 function popup(title, paragraphs, label = "Start") {
   screenEl.replaceChildren(); if (!VIZ) window.scrollTo(0, 0);
   const button = el("button", { class: "button", text: label });
@@ -731,7 +698,7 @@ function popup(title, paragraphs, label = "Start") {
   document.body.append(back); button.focus();
   return new Promise((resolve) => { button.onclick = () => { back.remove(); resolve(); }; });
 }
-const TITLE = "Experiment 1 of Assistive Elicitation";   // browser tab title (17 Nov)
+const TITLE = "Experiment 1 of Assistive Elicitation";   // browser tab title
 async function runBlocks() {
   const total = blocks.reduce((n, b) => n + b.tasks.length, 0);
   let done = 0;
@@ -742,7 +709,7 @@ async function runBlocks() {
     if (b.kind === "feature" && CONFIG.featureReminder) await reminder(part);
     for (const [i, q] of b.tasks.entries()) {
       const where = `${part} (round ${i + 1} of ${b.tasks.length})`;
-      // Between iterations (17 Nov): say plainly that one iteration is over and a new room is coming.
+      // between rounds: one round is over, a new room is coming
       if (i > 0) await popup(`Round ${i} of ${b.tasks.length} complete`,
         [`Next is round ${i + 1} of ${b.tasks.length}. It starts with a new room, and the steps are the same as before.`],
         `Start round ${i + 1}`);
@@ -756,9 +723,8 @@ async function runBlocks() {
   document.title = TITLE;
 }
 
-// ---------------------------------------------------------------- demographics (25 Nov, Zhi-Xuan)
-// Age, gender (asked here, since Prolific's is binary) and ethnicity (Prolific's simplified categories), to check
-// that the sample is not badly skewed. Every question has a "prefer not to say".
+// ---------------------------------------------------------------- demographics
+// age, gender, ethnicity, to check the sample isn't badly skewed; every question has "prefer not to say"
 async function demographics() {
   const card = newCard();
   card.append(lead("Finally, please tell us a little about yourself. This is only used to describe the group of people who took part."));
@@ -785,7 +751,7 @@ async function demographics() {
 }
 
 // ---------------------------------------------------------------- saving
-// DataPipe (pipe.jspsych.org) stores one file per participant in an OSF project; saveUrl is any other endpoint.
+// datapipe saves one file per participant to osf; saveUrl is any other endpoint
 async function save() {
   const body = JSON.stringify(data);
   if (CONFIG.dataPipeId) {
@@ -803,8 +769,7 @@ async function save() {
   return false;
 }
 
-// 17 Nov: no comments page and no download button for participants. Answers are sent with DataPipe / saveUrl;
-// with ?debug=1 the download button is still shown, for testing.
+// no download button for participants (only with ?debug=1, for testing)
 async function finish() {
   setProgress(0.98);
   data.finishedAt = new Date().toISOString();
@@ -820,8 +785,7 @@ async function finish() {
     done.append(el("p", { class: "small", text: saved ? "(debug) Answers saved." : "(debug) Answers were not sent." }),
       el("a", { class: "button", href: URL.createObjectURL(file), download: `study1-${data.participant}.json`, text: "Download answers" }));
   }
-  // 25 Nov: no return link and no best-guess room on the end screen for now (Hari). The link back to Prolific
-  // (CONFIG.prolificCode / completionUrl) and the best-guess room are in commit 06305eb if wanted later.
+  // no link back to prolific on the end screen for now
 }
 
 // ---------------------------------------------------------------- run
