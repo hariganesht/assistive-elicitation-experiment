@@ -313,7 +313,7 @@ const CONSENT = [
     "Complete a short tutorial on how to give your ratings.",
     "Read descriptions of living rooms and see pictures of them, and rate how much you think you would like each room using a slider.",
     "Rate the same rooms again as you see more of them."],
-    ["The study takes about 15 minutes to complete. At the end you will be asked to download a file with your answers."]],
+    ["The study takes about 25–30 minutes to complete. At the end you will be asked to download a file with your answers."]],
   ["4. Voluntary participation and right to withdraw", ["Your participation is completely voluntary. You may choose not to take part, or stop at any time by closing this page, without penalty."]],
   ["5. Risks", ["The risks of this study are minimal: no greater than those of everyday computer use. You may take a break or stop at any time if you feel uncomfortable."]],
   ["6. Confidentiality", ["Your answers are collected anonymously. The participant ID you enter is used only to link your answers together and cannot be linked to your identity. No names, email addresses or other personally identifiable information are collected. Your anonymised answers will be stored securely by the NUS research team for at least 10 years and may be used in publications."]],
@@ -368,7 +368,7 @@ async function welcome() {
   card.append(lead("Welcome to our study on how people learn their own preferences!"),
     lead("In this study, we will show you descriptions and images of various rooms, and ask you to judge how much you like these rooms as more information about each room is provided. Please imagine each room as the living room of your own home. Remember: there are no right or wrong answers, we want your opinions."),
     lead("The rooms are not chosen based on your answers, so you may see features you don't like more than once."),
-    lead("The task should take about 15 minutes to complete. Before you begin, you will be asked to complete a short tutorial. Press next to continue!"));
+    lead("The task should take about 25–30 minutes to complete. Before you begin, you will be asked to complete a short tutorial. Press next to continue!"));
   await nextButton(card, { label: "Next" });
 }
 
