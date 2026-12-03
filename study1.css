@@ -246,3 +246,12 @@ label.inline{display:inline}
 
 /* participant id box */
 input.pid{font:inherit;font-size:1.1em;padding:8px 10px;width:260px;max-width:100%;border:1px solid #bbb;border-radius:4px;margin:6px 0 4px}
+
+/* consent form: scrolls inside its box, "I agree" below */
+.card.consent{width:min(760px,100%)}
+.consent-box{max-height:min(62vh,640px);overflow-y:auto;border:1px solid #d6d6d6;border-radius:6px;padding:4px 22px 14px;background:#fcfcfc;line-height:1.5}
+.consent-box h2{font-size:1.15em;margin:14px 0 4px}
+.consent-box .consent-title{font-weight:600;margin:0 0 6px}
+.consent-box h3{font-size:1em;margin:16px 0 4px}
+.consent-box p{margin:4px 0}
+.consent-box ul{margin:4px 0;padding-left:22px}

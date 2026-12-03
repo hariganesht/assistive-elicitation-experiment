@@ -1,6 +1,6 @@
 // study 1 task page: what people learn about their own taste from seeing rooms
 //
-// flow: enter id -> welcome -> slider tutorial -> options tutorial + quiz -> one task (8 rounds) -> save -> thank you
+// flow: consent -> enter id -> welcome -> slider tutorial -> options tutorial + quiz -> one task (8 rounds) -> save -> thank you
 // each participant does one of the three tasks, picked at random (CONFIG.onePart)
 // at the end, participants download their answers; the file holds the id they entered
 //   task 1 (single rooms)  read a room, rate -> see it, rate again -> rate 3 similar rooms from text
@@ -29,7 +29,9 @@ const CONFIG = {
   dataPipeId: "",
   saveUrl: "",
   completionUrl: "",       // not used
-  askId: true,             // first screen: the participant types their id
+  consent: true,           // first screen: informed consent form with an "I agree" button
+  dercRef: "",             // derc approval reference, shown on the consent form once issued
+  askId: true,             // then the participant types their id
   downloadAtEnd: true,     // end screen: a button to download the answers (file named and tagged with the id)
   minFeatureViewMs: 5000,  // min time on each options screen
   minRoomViewMs: 3000,     // min time on each screen with room pictures
@@ -303,7 +305,47 @@ let eventIndex = -1;
 const nextEvent = () => ++eventIndex;
 
 // ---------------------------------------------------------------- screens: introduction
-// first screen: the participant types their id (letters, numbers, - and _)
+// first screen: informed consent form; continuing requires "I agree"
+const CONSENT = [
+  ["1. Purpose of the research", ["You are invited to take part in a research study on how people learn their own preferences as they see more of a design. The findings will contribute to research in computer science and cognitive science."]],
+  ["2. Eligibility", ["You must be 21 years of age or older to take part."]],
+  ["3. Procedures", ["If you agree to take part, you will:"], [
+    "Complete a short tutorial on how to give your ratings.",
+    "Read descriptions of living rooms and see pictures of them, and rate how much you think you would like each room using a slider.",
+    "Rate the same rooms again as you see more of them."],
+    ["The study takes about 15 minutes to complete. At the end you will be asked to download a file with your answers."]],
+  ["4. Voluntary participation and right to withdraw", ["Your participation is completely voluntary. You may choose not to take part, or stop at any time by closing this page, without penalty."]],
+  ["5. Risks", ["The risks of this study are minimal: no greater than those of everyday computer use. You may take a break or stop at any time if you feel uncomfortable."]],
+  ["6. Confidentiality", ["Your answers are collected anonymously. The participant ID you enter is used only to link your answers together and cannot be linked to your identity. No names, email addresses or other personally identifiable information are collected. Your anonymised answers will be stored securely by the NUS research team for at least 10 years and may be used in publications."]],
+  ["7. Compensation", ["Compensation details, if applicable, have been given to you when you were recruited (for example, on Prolific)."]],
+  ["8. Contact information", ["If you have questions about the study, please contact the principal investigator, Tan Zhi Xuan (xuan.cs@nus.edu.sg).",
+    "This study has been reviewed by the School of Computing Departmental Ethics Review Committee (DERC), National University of Singapore{REF}. If you have questions about your rights as a research participant, you may contact the Institutional Review Board of the National University of Singapore at irb@nus.edu.sg."]],
+  ["9. Consent", ["By clicking \"I agree\" below, you confirm that:"], [
+    "You have read and understood this consent form.",
+    "You are 21 years of age or older.",
+    "You voluntarily agree to take part in this study.",
+    "You understand that you may withdraw at any time without penalty."],
+    ["If you do not agree, please close this page."]],
+];
+
+async function consent() {
+  const card = newCard(); card.classList.add("welcome", "consent");
+  const box = el("div", { class: "consent-box" },
+    el("h2", { text: "Informed consent form" }),
+    el("p", { class: "consent-title", text: "Study title: How People Learn Their Own Preferences" }));
+  const ref = CONFIG.dercRef ? ` (reference ${CONFIG.dercRef})` : "";
+  for (const [head, paras, list, after] of CONSENT) {
+    box.append(el("h3", { text: head }), ...paras.map((t) => el("p", { text: t.replace("{REF}", ref) })));
+    if (list) box.append(el("ul", {}, ...list.map((t) => el("li", { text: t }))));
+    if (after) box.append(...after.map((t) => el("p", { text: t })));
+  }
+  card.append(box);
+  await nextButton(card, { label: "I agree" });
+  data.consent = { agreed: true, at: new Date().toISOString(), dercRef: CONFIG.dercRef };
+  backup();
+}
+
+// then the participant types their id (letters, numbers, - and _)
 async function askId() {
   const card = newCard(); card.classList.add("welcome");
   const input = el("input", { type: "text", class: "pid", maxlength: "40", "aria-label": "Participant ID", autocomplete: "off" });
@@ -323,7 +365,6 @@ async function askId() {
 
 async function welcome() {
   const card = newCard(); card.classList.add("welcome");   // centred on the page
-  // consent is handled on prolific
   card.append(lead("Welcome to our study on how people learn their own preferences!"),
     lead("In this study, we will show you descriptions and images of various rooms, and ask you to judge how much you like these rooms as more information about each room is provided. Please imagine each room as the living room of your own home. Remember: there are no right or wrong answers, we want your opinions."),
     lead("The rooms are not chosen based on your answers, so you may see features you don't like more than once."),
@@ -817,6 +858,7 @@ async function finish() {
 
 // ---------------------------------------------------------------- run
 window.study1 = data;
+if (CONFIG.consent) await consent();
 if (CONFIG.askId) await askId();
 if (VIZ) {
   document.body.classList.add("viz");
