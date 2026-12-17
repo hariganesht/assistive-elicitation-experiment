@@ -878,7 +878,10 @@ async function nextTask() {
 // datapipe saves one file per participant to osf; saveUrl is any other endpoint
 async function save() {
   const body = JSON.stringify(data);
-  const [stored, emailed] = await Promise.all([firebaseSave(true), emailAnswers(body)]);
+  // offline, a firebase save waits until the connection is back: give up waiting after 20 s
+  // (the save stays queued and still goes through if the page is left open and the connection returns)
+  const atMost = (promise, ms) => Promise.race([promise, new Promise((r) => setTimeout(() => r(false), ms))]);
+  const [stored, emailed] = await Promise.all([atMost(firebaseSave(true), 20000), atMost(emailAnswers(body), 20000)]);
   if (stored || emailed) return true;
   if (CONFIG.dataPipeId) {
     try {
