@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // answers: the site can only add new records; nobody can read, change or delete them from a browser
+    match /study1/{doc} {
+      allow create: if request.resource.data.keys().hasOnly(['participant', 'session', 'saveNo', 'final', 'task', 'savedAt', 'json'])
+                    && request.resource.data.participant is string
+                    && request.resource.data.participant.size() <= 40
+                    && request.resource.data.json is string
+                    && request.resource.data.json.size() < 1000000
+                    && request.resource.data.saveNo is int;
+      allow read, update, delete: if false;
+    }
+    // task counter: anyone can read it, and it can only go up by one
+    match /counters/study1 {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+      allow delete: if false;
+    }
+  }
+}

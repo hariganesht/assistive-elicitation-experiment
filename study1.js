@@ -28,6 +28,15 @@ const CONFIG = {
   // saveUrl = any other address that takes the data as json
   dataPipeId: "",
   saveUrl: "",
+  // firebase (firestore): answers saved after every round and at the end; also hands out the tasks in turn
+  firebase: {
+    apiKey: "AIzaSyAoynj9L3kRnWsSRZi1bQTt8aT9Kht4GU8",
+    authDomain: "project-assistive-elicitation.firebaseapp.com",
+    projectId: "project-assistive-elicitation",
+    storageBucket: "project-assistive-elicitation.firebasestorage.app",
+    messagingSenderId: "1084297992215",
+    appId: "1:1084297992215:web:b6f871dde7bea0d7ada452",
+  },
   emailUrl: "",            // google apps script web app that emails the answers to the researcher (tools/email_answers.gs)
   completionUrl: "",       // not used
   consent: true,           // first screen: informed consent form with an "I agree" button
@@ -134,7 +143,7 @@ const roomOptions = (code) => Object.fromEntries(FEATURES.map((f, i) => [f, mapp
 // blocks: one kind of task each, tasks shuffled within a block
 const BLOCK_KINDS = ["single", "preference", "feature"];
 const featureSet = random() < 0.5 ? 0 : 1;
-function makeBlocks() {
+function makeBlocks(forced) {
   const n = (kind) => (DEBUG ? 1 : Number(params.get("tasks")) || CONFIG.counts[kind]);
   const tasks = {
     single: shuffle(SINGLE_ROOMS.map(singleQuery)).slice(0, n("single")),
@@ -144,20 +153,21 @@ function makeBlocks() {
   };
   let order = ONLY ? ONLY.split(",").map((x) => x.trim())
     : CONFIG.blockOrder === "random" ? shuffle(BLOCK_KINDS) : CONFIG.blockOrder.split(",").map((x) => x.trim());
-  if (CONFIG.onePart && !ONLY) order = [shuffle(BLOCK_KINDS)[0]];   // one task per participant
+  if (CONFIG.onePart && !ONLY) order = [forced ?? shuffle(BLOCK_KINDS)[0]];   // one task per participant (forced: from the firebase counter)
   return order.filter((kind) => tasks[kind]?.length).map((kind) => ({ kind, tasks: tasks[kind] }));
 }
-const blocks = makeBlocks();
+let blocks = makeBlocks();
 
 // the same sequence as "events" (what is on screen), for the graphs and the model code
 // comparison and feature tasks are two events: the first room alone, then the rest
 // (the first room is on screen again there but is not a new impression: read = false)
-const EVENTS = blocks.flatMap((b) => b.tasks.flatMap((q) => {
+const makeEvents = (blocks) => blocks.flatMap((b) => b.tasks.flatMap((q) => {
   if (q.kind === "single") return [{ kind: "single", block: b.kind, shown: q.shown, read: [true], neighbours: q.neighbours }];
   const first = q.shown[0], rest = q.shown.slice(1);
   return [{ kind: "base", block: b.kind, shown: [first], read: [true], neighbours: [] },
           { kind: q.kind, block: b.kind, feature: q.feature, shown: q.shown, read: [false, ...rest.map(() => true)], neighbours: [] }];
 }));
+let EVENTS = makeEvents(blocks);
 
 const data = {
   study: "study1", version: 6, seed, debug: DEBUG, viz: VIZ, config: CONFIG, scale: [-50, 50],
@@ -786,6 +796,7 @@ async function runBlocks() {
       else if (q.kind === "preference") await preferenceTask(q, where);
       else await featureRooms(q, where);
       done++;
+      firebaseSave(false);   // after every round (not awaited)
     }
   }
   document.title = TITLE;
@@ -819,9 +830,53 @@ async function demographics() {
 }
 
 // ---------------------------------------------------------------- saving
+// ---------------------------------------------------------------- firebase
+// every save is a new record in the "study1" collection (the rules allow only creating records):
+//   participant, session, saveNo, final, task, savedAt, json (all the answers as text)
+// take each session's record with the highest saveNo when analysing
+// the counter "counters/study1" hands out the three tasks in turn
+const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.14.1";
+const session = newId();
+let firestore = null, saveNo = 0;
+async function firebase() {
+  if (!CONFIG.firebase || DEBUG) return null;
+  if (!firestore) {
+    const [{ initializeApp }, fs] = await Promise.all([import(`${FIREBASE_SDK}/firebase-app.js`), import(`${FIREBASE_SDK}/firebase-firestore.js`)]);
+    firestore = { db: fs.getFirestore(initializeApp(CONFIG.firebase)), fs };
+  }
+  return firestore;
+}
+async function firebaseSave(final) {
+  try {
+    const fb = await firebase(); if (!fb) return false;
+    saveNo += 1;
+    await fb.fs.addDoc(fb.fs.collection(fb.db, "study1"), {
+      participant: data.participant, session, saveNo, final, task: data.blockOrder.join(","),
+      savedAt: new Date().toISOString(), json: JSON.stringify(data),
+    });
+    return true;
+  } catch (e) { console.warn("firebase save failed", e); return false; }
+}
+// next task from the shared counter: 0, 1, 2, 0, ... -> single, preference, feature, single, ...
+async function nextTask() {
+  try {
+    const fb = await firebase(); if (!fb) return null;
+    const ref = fb.fs.doc(fb.db, "counters", "study1");
+    const n = await fb.fs.runTransaction(fb.db, async (t) => {
+      const snap = await t.get(ref);
+      const n = snap.exists() ? snap.data().n : 0;
+      t.set(ref, { n: n + 1 });
+      return n;
+    });
+    return BLOCK_KINDS[n % BLOCK_KINDS.length];
+  } catch (e) { console.warn("firebase counter failed", e); return null; }
+}
+
 // datapipe saves one file per participant to osf; saveUrl is any other endpoint
 async function save() {
   const body = JSON.stringify(data);
+  const [stored, emailed] = await Promise.all([firebaseSave(true), emailAnswers(body)]);
+  if (stored || emailed) return true;
   if (CONFIG.dataPipeId) {
     try {
       const res = await fetch("https://pipe.jspsych.org/api/data/", {
@@ -831,17 +886,17 @@ async function save() {
       if (res.ok) return true;
     } catch (e) { /* fall through */ }
   }
-  if (CONFIG.emailUrl) {
-    // sent as plain text so the browser doesn't need apps script to allow a pre-check
-    try {
-      const res = await fetch(CONFIG.emailUrl, { method: "POST", body });
-      if (res.ok && (await res.json()).ok) return true;
-    } catch (e) { /* fall through */ }
-  }
   if (CONFIG.saveUrl) {
     try { if ((await fetch(CONFIG.saveUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body })).ok) return true; } catch (e) { /* fall through */ }
   }
   return false;
+}
+
+// email the answers via the apps script (sent as plain text, so the browser doesn't need apps script to allow a pre-check)
+async function emailAnswers(body) {
+  if (!CONFIG.emailUrl) return false;
+  try { const res = await fetch(CONFIG.emailUrl, { method: "POST", body }); return res.ok && (await res.json()).ok === true; }
+  catch (e) { return false; }
 }
 
 // end screen: if the answers were sent, just thanks; otherwise a download button (CONFIG.downloadAtEnd, or ?debug=1)
@@ -850,7 +905,7 @@ async function finish() {
   data.finishedAt = new Date().toISOString();
   backup();
   const sending = newCard(); sending.append(el("p", { text: "Saving your answers…" }));
-  const trying = Boolean(CONFIG.dataPipeId || CONFIG.saveUrl || CONFIG.emailUrl);
+  const trying = Boolean(CONFIG.dataPipeId || CONFIG.saveUrl || CONFIG.emailUrl || (CONFIG.firebase && !DEBUG));
   const saved = trying ? await save() : false;
   data.saved = saved; backup();
   setProgress(1);
@@ -869,6 +924,12 @@ async function finish() {
 window.study1 = data;
 if (CONFIG.consent) await consent();
 if (CONFIG.askId) await askId();
+// one task per participant: take the next one from the firebase counter (random if that fails)
+if (CONFIG.onePart && !ONLY && CONFIG.firebase && !DEBUG) {
+  const task = await nextTask();
+  if (task) { blocks = makeBlocks(task); EVENTS = makeEvents(blocks); data.blockOrder = [task]; data.taskFrom = "counter"; }
+  else data.taskFrom = "random";
+}
 if (VIZ) {
   document.body.classList.add("viz");
   const panel = document.querySelector("#vizPanel");
