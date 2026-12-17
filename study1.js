@@ -857,7 +857,10 @@ async function firebaseSave(final) {
     return true;
   } catch (e) { console.warn("firebase save failed", e); return false; }
 }
-// next task from the shared counter: 0, 1, 2, 0, ... -> single, preference, feature, single, ...
+// next task from the shared counter, in shuffled groups of three:
+// every 3 arrivals get one of each task, in an order that changes from group to group
+const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+const groupOrder = (g) => ORDERS[(Math.imul(g + 1, 2654435761) >>> 0) % ORDERS.length];   // fixed scramble of the group number
 async function nextTask() {
   try {
     const fb = await firebase(); if (!fb) return null;
@@ -868,7 +871,7 @@ async function nextTask() {
       t.set(ref, { n: n + 1 });
       return n;
     });
-    return BLOCK_KINDS[n % BLOCK_KINDS.length];
+    return BLOCK_KINDS[groupOrder(Math.floor(n / 3))[n % 3]];
   } catch (e) { console.warn("firebase counter failed", e); return null; }
 }
 
