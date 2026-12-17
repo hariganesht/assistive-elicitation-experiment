@@ -324,7 +324,7 @@ const CONSENT = [
     "Complete a short tutorial on how to give your ratings.",
     "Read descriptions of living rooms and see pictures of them, and rate how much you think you would like each room using a slider.",
     "Rate the same rooms again as you see more of them."],
-    ["The study takes about 25–30 minutes to complete. At the end you will be asked to download a file with your answers."]],
+    ["The study takes about 25–30 minutes to complete."]],
   ["4. Voluntary participation and right to withdraw", ["Your participation is completely voluntary. You may choose not to take part, or stop at any time by closing this page, without penalty."]],
   ["5. Risks", ["The risks of this study are minimal: no greater than those of everyday computer use. You may take a break or stop at any time if you feel uncomfortable."]],
   ["6. Confidentiality", ["Your answers are collected anonymously. The participant ID you enter is used only to link your answers together and cannot be linked to your identity. No names, email addresses or other personally identifiable information are collected. Your anonymised answers will be stored securely by the NUS research team for at least 10 years and may be used in publications."]],
