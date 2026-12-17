@@ -1,7 +1,7 @@
 // study 1 task page: what people learn about their own taste from seeing rooms
 //
-// flow: consent -> enter id -> welcome -> slider tutorial -> options tutorial + quiz -> one task (8 rounds) -> save -> thank you
-// each participant does one of the three tasks, picked at random (CONFIG.onePart)
+// flow: consent -> enter id -> welcome -> slider tutorial -> options tutorial + quiz -> three tasks (4 rounds each, random order) -> save -> thank you
+// (CONFIG.onePart = true instead gives each participant one task, 8 rounds)
 // at the end, participants download their answers; the file holds the id they entered
 //   task 1 (single rooms)  read a room, rate -> see it, rate again -> rate 3 similar rooms from text
 //   task 2 (comparisons)   see a room, rate -> read 1 or 2 other rooms, rate -> see them all with the first room, rate again
@@ -45,17 +45,18 @@ const CONFIG = {
   downloadAtEnd: true,     // end screen: a button to download the answers (file named and tagged with the id)
   minFeatureViewMs: 5000,  // min time on each options screen
   minRoomViewMs: 3000,     // min time on each screen with room pictures
-  // rounds per task (max 8 each); with 8, no room appears in two rounds
+  // rounds per task (max 8 each); no room appears in two rounds
+  // with 4 rounds per task, the first four rooms of each list are used, and no room appears in two tasks either
   // with 4 feature rounds each feature is changed once (one of two balanced room sets)
-  counts: { single: 8, preference: 8, feature: 8 },
-  onePart: true,                   // each participant does one task, picked at random (?block= picks it)
+  counts: { single: 4, preference: 4, feature: 4 },
+  onePart: false,                  // true: each participant does one task (from the firebase counter, or random)
   prefAlternatives: [1, 1, 2, 2],  // other rooms per comparison: 1 or 2
   featureStep3: "options",         // "options": first room + each option on its own;
                                    // "rooms": first room + the three changed rooms in full
   similarRooms: [3, 2, 0],         // similar rooms after a single room: number of options shared with it
   featurePick: false,              // end feature tasks with "which do you like best?"
   featureReminder: true,           // show all options again before the feature tasks
-  blockOrder: "single,preference,feature",   // or "random" to shuffle the blocks per participant
+  blockOrder: "random",   // task order shuffled per participant (or a fixed order, e.g. "single,preference,feature")
   optionCheck: true,               // after the options screens, name one option per feature
   demographics: false,             // survey at the end: age, gender, ethnicity
   rangeWording: "range",           // "range": lowest and highest; "90": 90% sure
@@ -146,8 +147,9 @@ const featureSet = random() < 0.5 ? 0 : 1;
 function makeBlocks(forced) {
   const n = (kind) => (DEBUG ? 1 : Number(params.get("tasks")) || CONFIG.counts[kind]);
   const tasks = {
-    single: shuffle(SINGLE_ROOMS.map(singleQuery)).slice(0, n("single")),
-    preference: shuffle(PREF_ROOMS.map(prefQuery)).slice(0, n("preference")),
+    // up to 4 rounds: only the first four rooms, so no room is shared between tasks
+    single: shuffle(SINGLE_ROOMS.slice(0, n("single") > 4 ? 8 : 4).map(singleQuery)).slice(0, n("single")),
+    preference: shuffle(PREF_ROOMS.slice(0, n("preference") > 4 ? 8 : 4).map(prefQuery)).slice(0, n("preference")),
     feature: n("feature") > 4 ? shuffle(FEATURE_ROOMS.map(featureQuery)).slice(0, n("feature"))
       : shuffle(FEATURE_ROOMS.slice(4 * featureSet, 4 * featureSet + 4).map((code, t) => ({ ...featureQuery(code, t), design: 4 * featureSet + t + 1 }))).slice(0, n("feature")),
   };
