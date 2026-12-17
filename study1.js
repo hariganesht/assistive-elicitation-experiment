@@ -28,6 +28,7 @@ const CONFIG = {
   // saveUrl = any other address that takes the data as json
   dataPipeId: "",
   saveUrl: "",
+  emailUrl: "",            // google apps script web app that emails the answers to the researcher (tools/email_answers.gs)
   completionUrl: "",       // not used
   consent: true,           // first screen: informed consent form with an "I agree" button
   dercRef: "",             // derc approval reference, shown on the consent form once issued
@@ -830,24 +831,32 @@ async function save() {
       if (res.ok) return true;
     } catch (e) { /* fall through */ }
   }
+  if (CONFIG.emailUrl) {
+    // sent as plain text so the browser doesn't need apps script to allow a pre-check
+    try {
+      const res = await fetch(CONFIG.emailUrl, { method: "POST", body });
+      if (res.ok && (await res.json()).ok) return true;
+    } catch (e) { /* fall through */ }
+  }
   if (CONFIG.saveUrl) {
     try { if ((await fetch(CONFIG.saveUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body })).ok) return true; } catch (e) { /* fall through */ }
   }
   return false;
 }
 
-// end screen: download button with the id (CONFIG.downloadAtEnd, or ?debug=1)
+// end screen: if the answers were sent, just thanks; otherwise a download button (CONFIG.downloadAtEnd, or ?debug=1)
 async function finish() {
   setProgress(0.98);
   data.finishedAt = new Date().toISOString();
   backup();
   const sending = newCard(); sending.append(el("p", { text: "Saving your answers…" }));
-  const trying = Boolean(CONFIG.dataPipeId || CONFIG.saveUrl);
+  const trying = Boolean(CONFIG.dataPipeId || CONFIG.saveUrl || CONFIG.emailUrl);
   const saved = trying ? await save() : false;
   data.saved = saved; backup();
   setProgress(1);
   const done = newCard(); done.append(el("h1", { text: "Thank you" }), el("p", { text: "You have completed the study." }));
-  if (CONFIG.downloadAtEnd || DEBUG) {
+  if (saved) done.append(el("p", { text: "Your answers have been sent." }));
+  if ((CONFIG.downloadAtEnd && !saved) || DEBUG) {
     const file = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     if (DEBUG) done.append(el("p", { class: "small", text: saved ? "(debug) Answers saved." : "(debug) Answers were not sent." }));
     done.append(el("p", { text: "Please download your answers." }),
