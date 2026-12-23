@@ -13,6 +13,7 @@ that as it is, but the simulator would need updating for recovery runs. Python (
 |---|---|
 | `study1model.py` | Everything: reading the page's files, the learner, the likelihood, fitting, cross-validation, the simulator, the checks |
 | `fit_data.py` | Fit real participants: `python3 fit_data.py FOLDER` (a folder of the page's `.json` files) → `FOLDER/report.md` |
+| `fit_transfer.py` | Zhi-Xuan's plan: fit on Task 1 only, then test on Tasks 2 and 3 without refitting (null: same observation model), against refitted noise and the order-only model: `python3 fit_transfer.py FOLDER` → `FOLDER/transfer_report.md` |
 | `run_recovery.py` | Model and parameter recovery on simulated people → `results/recovery.md` |
 | `check_plain.py` | A second, plainly written likelihood (all 256 rooms, the kernel built part by part, the prior mean integrated numerically). Must agree with `study1model.py` |
 | `check_order.py` | The order-only update against brute-force sampling |
