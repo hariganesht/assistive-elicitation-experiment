@@ -1,2 +1,8 @@
 __pycache__/
 model/results/recovery.json
+
+# firebase keys
+*-firebase-adminsdk-*.json
+key.json
+project-assistive-elicitation-*.json
+pilot_data/
