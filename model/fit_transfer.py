@@ -81,8 +81,9 @@ def n_screens(people):
     return sum(len(x.events) for x in people)
 
 
-def main(folder):
+def main(folder, kappa1=False):
     folder = Path(folder)
+    tag = "_kappa1" if kappa1 else ""
 
     files = [f for f in sorted(folder.glob("*.json")) if "events" in json.loads(f.read_text())]
     people = [sm.load_page_file(f) for f in files]
@@ -99,8 +100,11 @@ def main(folder):
     t1_fits, t1_held = {}, {}
     for key in TASK1_MODELS:
         spec = sm.MODELS[key]
-        free = [l for l in spec.labels() if l not in ("log_gamma", "logit_r")]
+        held = ("log_gamma", "logit_r") + (("log_kappa",) if kappa1 else ())
+        free = [l for l in spec.labels() if l not in held]
         base = sm.unpack(spec, sm.pack(spec, sm.DEFAULT))
+        if kappa1:
+            base = with_(base, kappa=1.0)
         t1_fits[key] = fit_some(spec, t1, base, free)
         t1_held[key] = leave_one_out(spec, t1, base, free)
         print("task 1", key, round(t1_held[key].sum(), 1), flush=True)
@@ -177,12 +181,12 @@ def main(folder):
               "- Task 3: the refitted sigma says whether judging an option on its own is noisier (larger sigma) or "
               "clearer (smaller) than seeing a whole room in Task 1.",
               "- Task 1: the kernel row (c, w, d) says how learning spreads; M1 winning would mean it doesn't spread at all."]
-    (folder / "transfer_report.md").write_text("\n".join(lines) + "\n")
-    (folder / "transfer_report.json").write_text(json.dumps({"task1": {k: v.tolist() for k, v in t1_held.items()},
+    (folder / f"transfer_report{tag}.md").write_text("\n".join(lines) + "\n")
+    (folder / f"transfer_report{tag}.json").write_text(json.dumps({"task1": {k: v.tolist() for k, v in t1_held.items()},
                                                              "task1_params": {k: v.as_dict() for k, v in t1_fits.items()},
                                                              "transfer": results}, indent=1))
     print("\n".join(lines))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--kappa1" in sys.argv)
