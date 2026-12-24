@@ -637,15 +637,22 @@ def score_seen_numbers(event, layout, settings, mean, cov, reported, size, width
 # update for one order, one pair at a time (approximated by a gaussian)
 
 def order_update(mean, cov, items, noise, kappa, order):
+    # add the impressions to the belief: one noisy draw per item
+    n = len(mean)
+    items = list(items)
+    mean = np.concatenate([mean, mean[items]])
+    cov = np.block([[cov, cov[:, items]],
+                    [cov[items, :], cov[np.ix_(items, items)] + np.diag(noise)]])
+
     log_prob = 0.0
 
     for a, b in zip(order[:-1], order[1:]):
-        # item a beat item b
-        i = items[a]
-        j = items[b]
+        # impression a was bigger than impression b
+        i = n + a
+        j = n + b
 
         u = cov[:, i] - cov[:, j]
-        var_diff = u[i] - u[j] + noise[a] + noise[b]
+        var_diff = u[i] - u[j]
         sd_diff = math.sqrt(max(var_diff, 1e-9))
         z_score = (mean[i] - mean[j]) / sd_diff
 
@@ -658,7 +665,7 @@ def order_update(mean, cov, items, noise, kappa, order):
         mean = mean + u * (ratio / sd_diff)
         cov = cov - np.outer(u, u) * (ratio * (ratio + z_score) / var_diff)
 
-    return mean, cov, log_prob
+    return mean[:n], cov[:n, :n], log_prob
 
 # order isn't reported: average over all orders
 # one room on screen: nothing learned
@@ -687,6 +694,10 @@ def score_seen_order(event, layout, settings, mean, cov, reported, size, widths)
         for order in itertools.permutations(range(k)):
             m_after, S_after, log_prob = order_update(mean, cov, order_items, noise, settings["kappa"], order)
             outcomes.append((log_prob, m_after, S_after))
+
+        # the orders' probabilities sum to 1
+        total = math.log(sum(math.exp(log_prob) for log_prob, _, _ in outcomes))
+        outcomes = [(log_prob - total, m_after, S_after) for log_prob, m_after, S_after in outcomes]
 
     # score the ratings after under each outcome
     logs = []

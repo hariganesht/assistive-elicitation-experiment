@@ -307,18 +307,21 @@ def _order_update(m, S, items, noise, kappa, perm):
     """Moment-matched belief after learning that the impressions of `items` came in order `perm` (best first).
     Returns the new mean, covariance and log probability of that order (sequential probit, Chu & Ghahramani).
     The person updates with their own belief; the probability of the order allows surprises kappa times bigger."""
+    n, it = len(m), list(items)                              # add the impressions to the belief: one draw each
+    m = np.concatenate([m, m[it]])
+    S = np.block([[S, S[:, it]], [S[it, :], S[np.ix_(it, it)] + np.diag(noise)]])
     logp = 0.0
     for a, b in zip(perm[:-1], perm[1:]):                    # item a beat item b
-        i, j = items[a], items[b]
+        i, j = n + a, n + b
         u = S[:, i] - S[:, j]
-        s2 = u[i] - u[j] + noise[a] + noise[b]
+        s2 = u[i] - u[j]
         s = math.sqrt(max(s2, 1e-9))
         zz = (m[i] - m[j]) / s
         logp += float(log_ndtr((m[i] - m[j]) / (kappa * s)))
         lam = math.exp(-0.5 * zz * zz - 0.5 * LOG2PI - float(log_ndtr(zz)))   # phi(z) / Phi(z)
         m = m + u * (lam / s)
         S = S - np.outer(u, u) * (lam * (lam + zz) / s2)
-    return m, S, logp
+    return m[:n], S[:n, :n], logp
 
 
 def person_loglik(spec: ModelSpec, p: Params, person: Person, detail: bool = False):
@@ -402,7 +405,8 @@ def _run(spec, p, person, L, M, size, score=True):
                 onoise = [p.sigma ** 2 * (1 + p.gamma * (k - 1))] * k
                 comps = [_order_update(m, S, order_items, onoise, p.kappa, perm)
                          for perm in itertools.permutations(range(k))]
-                comps = [(lp, mm, SS) for mm, SS, lp in comps]
+                norm = math.log(sum(math.exp(lp) for _, _, lp in comps))   # the orders' probabilities sum to 1
+                comps = [(lp - norm, mm, SS) for mm, SS, lp in comps]
             logs, means, covs = [], [], []
             for lp, mm, SS in comps:
                 lr = 0.0

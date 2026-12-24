@@ -13,7 +13,8 @@ that as it is, but the simulator would need updating for recovery runs. Python (
 |---|---|
 | `study1model.py` | Everything: reading the page's files, the learner, the likelihood, fitting, cross-validation, the simulator, the checks |
 | `fit_data.py` | Fit real participants: `python3 fit_data.py FOLDER` (a folder of the page's `.json` files) → `FOLDER/report.md` |
-| `fit_transfer.py` | Zhi-Xuan's plan: fit on Task 1 only, then test on Tasks 2 and 3 without refitting (null: same observation model), against refitted noise and the order-only model: `python3 fit_transfer.py FOLDER` → `FOLDER/transfer_report.md` |
+| `fit_transfer.py` | Fits Task 1 only, then predicts Tasks 2 and 3 with those settings unchanged, against refitted settings, the order-only model and a learner that learns nothing. `python3 fit_transfer.py FOLDER --noise kappa1` (kappa 1, slider noise fitted) or `--noise rerating` (slider noise from rooms seen twice, kappa fitted) → `FOLDER/transfer_*.md` |
+| `pilot_checks.py` | How far ratings moved, whether slider noise can explain it, and which ranges Task 1's model gets wrong. Run after both `fit_transfer.py` settings: `python3 pilot_checks.py FOLDER` |
 | `run_recovery.py` | Model and parameter recovery on simulated people → `results/recovery.md` |
 | `check_plain.py` | A second, plainly written likelihood (all 256 rooms, the kernel built part by part, the prior mean integrated numerically). Must agree with `study1model.py` |
 | `check_order.py` | The order-only update against brute-force sampling |
